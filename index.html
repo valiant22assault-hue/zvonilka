@@ -497,7 +497,7 @@
 <script>
 'use strict';
 
-const PAGE_VERSION = 2026112703;   // при каждой выкладке — новое число здесь и в version.txt (см. «обновление страницы»)
+const PAGE_VERSION = 2026121201;   // при каждой выкладке — новое число здесь и в version.txt (см. «обновление страницы»)
 
 // Свой сервер в Петербурге: реле для вызовов и посредник для разговора. С ноября 2026-го российские провайдеры
 // замораживают соединения с зарубежными облаками (AWS, Hetzner и др.) примерно после 16 КБ — а оба общественных реле
@@ -1083,7 +1083,7 @@ function sendState() {
   updateChatInput();
   const dc = S.dc;
   if (!dc || !dc.open || !S.media) return;
-  try { dc.send({ type: 'state', video: !!ownVideo(), mic: S.micOn, screen: !!S.screen }); } catch (e) {}
+  try { dc.send({ type: 'state', video: !!ownVideo(), mic: S.micOn, screen: !!S.screen, move: 1 }); } catch (e) {}
 }
 function onData(d) {
   if (!d || typeof d !== 'object') return;
@@ -1099,6 +1099,7 @@ function onData(d) {
 }
 function onState(d) {
   S.remote = { video: !!d.video, mic: !!d.mic, screen: !!d.screen, known: true };
+  if (S.call && d.move) S.call.canMove = true;
   if (!S.remote.screen) endControl(false);
   updateRemoteView();
   updateControls();
@@ -1536,7 +1537,10 @@ function watchCall(call) {
   trackIce(pc);   // звонок по ссылке через сервер: соединение создаёт PeerJS, а адреса оно собирает чуть позже
   // Без сервера ICE-проверки у отвечающего проходят ещё до того, как собеседник открыл ответ,
   // поэтому там ждём полного соединения (с шифрованием), а не только ICE.
-  if (call.peer === 'direct') pc.addEventListener('connectionstatechange', () => onIce(call, pc.connectionState));
+  if (call.peer === 'direct') {
+    pc.addEventListener('connectionstatechange', () => onIce(call, pc.connectionState));
+    pc.addEventListener('icecandidate', () => sendMoveCands(call));
+  }
   else pc.addEventListener('iceconnectionstatechange', () => onIce(call, pc.iceConnectionState));
 }
 
@@ -1544,13 +1548,17 @@ function onIce(call, st) {
   if (S.call !== call) return;
   if (st === 'connected' || st === 'completed') {
     cancel('join', 'drop');
-    if (call.down) { call.down = false; noteCall('связь восстановилась', call); }
+    if (call.down) { call.down = 0; noteCall('связь восстановилась', call); toast('Связь восстановилась'); }
     if (!S.connected) { S.connected = true; onConnected(); }
   } else if (st === 'disconnected') {
-    if (S.connected) { toast('Связь прерывается…', 4000); call.down = true; noteCall('связь прерывается', call); }
+    if (S.connected) {
+      toast('Связь прерывается…', canMove(call) ? 45000 : 4000);
+      if (!call.down) { call.down = Date.now(); noteCall('связь прерывается', call); }
+      moveCall(call, { soft: true });
+    }
     // Через сервер звонилка переподключится сама, а без сервера после разрыва нужны новые ссылки —
     // поэтому там ждём дольше: связь часто возвращается сама.
-    later('drop', S.mode === 'direct' ? 45000 : 10000, () => {
+    later('drop', S.mode === 'direct' ? 45000 - (call.down ? Date.now() - call.down : 0) : 10000, () => {
       if (S.call !== call) return;
       if (S.connected && S.mode === 'direct') lostCall(call);
       else onRemoteGone();
@@ -1558,8 +1566,177 @@ function onIce(call, st) {
   } else if (st === 'failed') {
     // Без сервера отвечающий ждёт, пока собеседник откроет ответную ссылку: до этого проверки связи неизбежно не проходят.
     if (S.mode === 'direct' && S.role === 'answerer' && !S.connected) return;
-    if (S.connected) lostCall(call);
+    // Старый путь пропал совсем, но если собеседник умеет переезжать — ищем новый, пока не выйдет время.
+    if (S.connected && canMove(call) && Date.now() - (call.down = call.down || Date.now()) < 45000) {
+      moveCall(call, { soft: true });
+      later('drop', 45000 - (Date.now() - call.down), () => { if (S.call === call) lostCall(call); });
+    } else if (S.connected) lostCall(call);
     else failCall(noRoute(call), call);
+  }
+}
+
+// ---------- переезд звонка на другую сеть ----------
+// Телефон посреди разговора перескочил с Wi-Fi на мобильный интернет (или обратно): старый путь больше не работает,
+// хотя на связи оба. Сам по себе он оживал, только когда телефон возвращался в прежнюю сеть, а не вернулся — звонок
+// обрывался. Теперь находим новый путь, не кладя трубку: звонящий собирает свежие адреса и шлёт их через реле (move),
+// отвечающий присылает свои (moved), найденные чуть позже досылаются следом (cands).
+// Предлагает всегда звонящий, а отвечающий его просит (ask) — поэтому встречных предложений не бывает.
+// n — номер переезда: сообщения приходят через все реле сразу и повторяются, старые и лишние отбрасываем.
+const endedCalls = new Map();   // callId → связь оборвалась (true) или трубку положили: ответить тому, кто ещё ищет путь
+
+function canMove(call) {
+  return !!call && S.call === call && S.connected && S.mode === 'direct' && !!S.contact && !!call.canMove;
+}
+function moveState(call) {
+  return call.mv || (call.mv = { n: 0, at: 0, since: 0, answered: 0, ask: '', askSeen: '', early: new Map(), known: new Set(), chain: Promise.resolve() });
+}
+// net — у нас сменилась сеть: старые адреса точно не годятся, переезжаем сразу. soft — просто пропала связь:
+// если переезд уже идёт, не сбиваем его новым.
+function moveCall(call, { net = '', soft = false } = {}) {
+  if (!canMove(call) || navigator.onLine === false) return;   // сети нет — начнём, когда появится
+  const mv = moveState(call);
+  if (soft && Date.now() - mv.at < 6000) return;
+  if (net) mv.net = net;
+  beginMove(call);
+  if (S.role === 'offerer') offerMove(call);
+  else {
+    mv.ask = randomId(6);
+    sendMove(call, 'ask');
+    moveTick(call);
+  }
+}
+function beginMove(call) {
+  const mv = moveState(call);
+  mv.at = Date.now();
+  if (!mv.since) { mv.since = mv.at; mv.ticks = 0; noteCall('ищем новый путь', call); }
+  // Новый путь выбран — видно по нему самому: у него адреса нового поколения.
+  const ice = call.peerConnection.getSenders().find(x => x.transport)?.transport.iceTransport;
+  if (ice && !mv.watching) {
+    mv.watching = true;
+    ice.addEventListener('selectedcandidatepairchange', () => { if (S.call === call) moveDone(call); });
+  }
+}
+function moveDone(call) {
+  const mv = call.mv, pc = call.peerConnection;
+  if (!mv?.since || mv.answered !== mv.n) return;
+  const pair = pc.getSenders().find(x => x.transport)?.transport.iceTransport.getSelectedCandidatePair?.();
+  const ufrag = (pc.localDescription?.sdp.match(/^a=ice-ufrag:(\S+)/m) || [])[1];
+  if (!pair?.local || pair.local.usernameFragment !== ufrag) return;
+  noteCall('перешли на новый путь за ' + String(Math.round((Date.now() - mv.since) / 100) / 10).replace('.', ',') + ' с', call);
+  mv.since = 0;
+}
+function sendMove(call, t) {
+  const mv = call.mv, pc = call.peerConnection;
+  const d = { t, callId: S.callId, n: mv.n };
+  if (t === 'ask') d.ask = mv.ask;
+  else if (t === 'cands') d.list = sdpCands(pc.localDescription.sdp);
+  else d.sdp = pc.localDescription.sdp;
+  if (mv.net) { d.net = mv.net; d.netN = call.nets || 0; }
+  relaySend(S.contact, 'sig', d);
+}
+function offerMove(call) {
+  const mv = moveState(call), pc = call.peerConnection, n = ++mv.n;
+  beginMove(call);
+  mv.chain = mv.chain.then(async () => {
+    if (!canMove(call) || n !== mv.n) return;
+    if (pc.signalingState === 'have-local-offer') await pc.setLocalDescription({ type: 'rollback' });
+    await pc.setLocalDescription(await pc.createOffer({ iceRestart: true }));
+    mv.known = new Set();
+    mv.sent = n;
+    sendMove(call, 'move');
+  }).catch(noteError);
+  moveTick(call);
+}
+// Реле доставку не обещают, а новая сеть оживает не сразу: повторяем, пока собеседник не ответит
+// и звук не пойдёт снова. Новый путь согласовали, а звука всё нет — пробуем ещё раз с начала.
+function moveTick(call) {
+  later('move', 1500, () => {
+    const mv = call.mv;
+    if (!canMove(call) || !mv.since) return;
+    const silent = Date.now() - (call.quality?.lastRx || 0) > 2500;
+    if (!mv.ask && mv.answered === mv.n && mv.n && !silent && !call.down) { mv.since = 0; return; }
+    if (Date.now() - mv.since > 60000) { mv.since = 0; return; }
+    if (S.role === 'offerer') {
+      if (mv.answered !== mv.n) { if (mv.sent === mv.n) sendMove(call, 'move'); }
+      else if (Date.now() - mv.at > 6000) return offerMove(call);
+    } else if (mv.ask) sendMove(call, 'ask');
+    else if (Date.now() - mv.at > 9000) return moveCall(call);
+    moveTick(call);
+  });
+}
+// Адреса, найденные уже после отправки. Собираем пачкой: они приходят одно за другим.
+function sendMoveCands(call) {
+  const mv = call.mv;
+  if (!mv || !canMove(call) || !mv.sent || mv.sent !== mv.n) return;
+  later('moveCands', 80, () => { if (canMove(call) && mv.sent === mv.n) sendMove(call, 'cands'); });
+}
+async function addMoveCands(call, n, list) {
+  const mv = call.mv;
+  if (mv.applied !== n) { mv.early.set(n, (mv.early.get(n) || []).concat(list)); return; }   // обогнали сами визитки — подождут
+  for (const c of list) {
+    if (mv.known.has(c.candidate)) continue;
+    mv.known.add(c.candidate);
+    try { await call.peerConnection.addIceCandidate(c); } catch (e) {}
+  }
+}
+function movedTo(call, n, sdp) {   // описание собеседника с номером n применено
+  const mv = call.mv;
+  mv.applied = n;
+  mv.known = new Set(sdpCands(sdp).map(x => x.candidate));
+  const early = mv.early.get(n) || [];
+  mv.early.clear();
+  return addMoveCands(call, n, early);
+}
+function onMoveSignal(c, d) {
+  if (endedCalls.has(d.callId)) {   // мы уже положили трубку, а собеседник этого не услышал
+    if (d.t === 'move' || d.t === 'ask') relaySend(c, 'sig', { t: 'gone', callId: d.callId, lost: endedCalls.get(d.callId) });
+    return;
+  }
+  const call = S.call;
+  if (S.contact !== c || S.callId !== d.callId || !call || !S.connected) return;
+  if (d.t === 'gone') return d.lost ? lostCall(call) : call.emit('close');
+  call.canMove = true;
+  const mv = moveState(call), pc = call.peerConnection, n = d.n | 0;
+  if (d.net && d.netN > (call.peerNets || 0)) {
+    call.peerNets = d.netN;
+    noteCall('у собеседника сеть сменилась: → ' + String(d.net).slice(0, 20), call);
+  }
+  if (d.t === 'ask' && S.role === 'offerer') {
+    if (d.ask === mv.askSeen) return;   // повтор: предложение уже в пути
+    mv.askSeen = d.ask;
+    offerMove(call);
+  } else if (d.t === 'move' && S.role === 'answerer') {
+    if (n < mv.n || !d.sdp) return;
+    if (n === mv.n) {   // повтор: наш ответ не дошёл
+      if (mv.answered === n) sendMove(call, 'moved');
+      return;
+    }
+    mv.n = n;
+    mv.ask = '';
+    beginMove(call);
+    mv.chain = mv.chain.then(async () => {
+      if (!canMove(call) || n !== mv.n) return;
+      await pc.setRemoteDescription({ type: 'offer', sdp: d.sdp });
+      await movedTo(call, n, d.sdp);
+      await pc.setLocalDescription(await pc.createAnswer());
+      mv.answered = mv.sent = n;
+      sendMove(call, 'moved');
+      sendMoveCands(call);
+    }).catch(noteError);
+    moveTick(call);
+  } else if (d.t === 'moved' && S.role === 'offerer') {
+    if (n !== mv.n || !d.sdp) return;
+    mv.chain = mv.chain.then(async () => {
+      if (!canMove(call) || n !== mv.n) return;
+      if (mv.answered === n) return addMoveCands(call, n, sdpCands(d.sdp));
+      if (pc.signalingState !== 'have-local-offer') return;
+      await pc.setRemoteDescription({ type: 'answer', sdp: d.sdp });
+      mv.answered = n;
+      await movedTo(call, n, d.sdp);
+      sendMoveCands(call);
+    }).catch(noteError);
+  } else if (d.t === 'cands' && Array.isArray(d.list) && n >= mv.n) {
+    mv.chain = mv.chain.then(() => addMoveCands(call, n, d.list)).catch(noteError);
   }
 }
 
@@ -1650,7 +1827,10 @@ function watchQuality(call) {
       if (pair) {
         const path = pathText(st.get(pair.localCandidateId), st.get(pair.remoteCandidateId));
         if (path && path !== q.path) { if (q.path) noteCall('путь сменился: ' + path, call); q.path = path; }
+        const rtt = pair.currentRoundTripTime * 1000;
+        if (rtt > 0) { q.rttSum = (q.rttSum || 0) + rtt; q.rttN = (q.rttN || 0) + 1; q.rttMax = Math.max(q.rttMax || 0, rtt); }
       }
+      if (inb?.jitterBufferEmittedCount) q.buf = inb.jitterBufferDelay / inb.jitterBufferEmittedCount * 1000;
       if (inb) {
         const now = Date.now();
         if (q.rx == null || inb.packetsReceived > q.rx) {
@@ -1660,6 +1840,7 @@ function watchQuality(call) {
         } else if (!q.silentSince && now - q.lastRx >= 2000) {
           q.silentSince = q.lastRx;
           noteCall('звук от собеседника перестал приходить', call, q.lastRx);
+          moveCall(call, { soft: true });
         }
         q.rx = inb.packetsReceived;
       }
@@ -1679,6 +1860,9 @@ function qualityLine(call) {
   const parts = [n ? `Звук прерывался ${n} ${times}, дольше всего ${num(q.worst / 1000)} с` : 'Звук без провалов'];
   if (q.lostIn >= 0.001 || q.lostOut >= 0.001) parts.push(`потери: к вам ${pct(q.lostIn)}, к собеседнику ${pct(q.lostOut)}`);
   if (q.relay != null) parts.push(q.relay ? 'через посредника' : 'напрямую');
+  const times2 = k => k + (k % 10 >= 2 && k % 10 <= 4 && (k % 100 < 10 || k % 100 >= 20) ? ' раза' : ' раз');
+  const nets = [call.nets && 'у вас ' + times2(call.nets), call.peerNets && 'у собеседника ' + times2(call.peerNets)].filter(Boolean);
+  if (nets.length) parts.push('сеть менялась: ' + nets.join(', '));
   if (call.lost) parts.push('связь оборвалась');
   return parts.join(' · ');
 }
@@ -1691,14 +1875,26 @@ function noteCall(text, call = S.call, at = Date.now()) {
   ev.push({ at, text });
   if (ev.length > 60) ev.shift();
 }
-let lastNet = netName();
+// При смене сети проверяем связь с реле (старое соединение могло умереть молча) и переводим на неё разговор.
+let lastNet = netName(), lastRealNet = lastNet;
 navigator.connection?.addEventListener?.('change', () => {
   const now = netName();
-  if (now !== lastNet && S.connected) noteCall('сеть сменилась: ' + (lastNet || '?') + ' → ' + (now || '?'));
+  if (now === lastNet) return;   // событие приходит и просто от смены скорости
+  if (S.connected) noteCall('сеть сменилась: ' + (lastNet || '?') + ' → ' + (now || '?'));
   lastNet = now;
+  if (!now) return;
+  Relay.wake();
+  if (now !== lastRealNet && S.call && S.connected) S.call.nets = (S.call.nets || 0) + 1;
+  lastRealNet = now;
+  moveCall(S.call, { net: now });
 });
 addEventListener('offline', () => { if (S.connected) noteCall('интернет пропал'); });
-addEventListener('online', () => { if (S.connected) noteCall('интернет вернулся'); flushDiag(); });
+addEventListener('online', () => {
+  if (S.connected) noteCall('интернет вернулся');
+  Relay.wake();
+  moveCall(S.call, { soft: true });
+  flushDiag();
+});
 document.addEventListener('visibilitychange', () => { if (S.connected) noteCall(document.hidden ? 'звонилка свёрнута' : 'звонилка снова на экране'); });
 
 // Каким путём идёт разговор: напрямую или через посредника (какого и каким способом до него).
@@ -1754,7 +1950,9 @@ function reportCall(kind, call, { reason = '', rows = null } = {}) {
       dev: [App ? 'телефон' : Desk ? 'программа' : 'браузер', netName()].filter(Boolean).join(', '),
       ua: navigator.userAgent.replace(/Mozilla\/5\.0 |AppleWebKit\/[\d.]+ |\(KHTML, like Gecko\) |Safari\/[\d.]+|Mobile /g, '').trim().slice(0, 140),
       reason, dur: S.connected && S.startedAt ? Math.round((Date.now() - S.startedAt) / 1000) : 0,
-      q: call ? qualityLine(call) : '', path: q.path || '',
+      q: call ? qualityLine(call) : '',
+      path: (q.path || '') + (q.rttN ? ` · задержка туда-обратно ${Math.round(q.rttSum / q.rttN)} мс, до ${Math.round(q.rttMax)}` : '')
+        + (q.buf ? `, запас ${Math.round(q.buf)} мс` : ''),
       rows: rows ? rows.map(p => (p[0] === 'in' ? '  ' : '') + text(p)) : null,
       ev: (call?.events || []).slice(-40).map(e => new Date(e.at).toISOString().slice(11, 19) + 'Z ' + e.text),
       relays: Relay.links.map(l => hostName(new URL(l.url).hostname) + (l.ready ? ' ✓' : ' ✗') + (l.connects > 1 ? ' переподключений ' + (l.connects - 1) : '')),
@@ -1785,6 +1983,7 @@ function dropCall() {
     const kind = S.contact ? (S.role === 'offerer' ? 'out' : 'in') : 'call';
     logCall(S.chatWith, S.callId || S.startedAt, kind, Date.now() - S.startedAt, Date.now(), qualityLine(S.call));
     if (!S.call?.lost) reportCall('end', S.call);
+    if (S.callId) endedCalls.set(S.callId, !!S.call?.lost);
   }
   // Звонок по ссылке: в комнату может зайти уже другой человек — его заново проверим при подключении.
   if (S.chatWith && S.chatWith !== S.contact) { S.chatWith = null; resetChat(); }
@@ -1792,7 +1991,7 @@ function dropCall() {
   Ringback.stop();
   stopRemote(false);
   endControl(false);
-  cancel('join', 'joinGuard', 'moreAgain', 'drop', 'stateFallback', 'audioRoute', 'quality');
+  cancel('join', 'joinGuard', 'moreAgain', 'drop', 'stateFallback', 'audioRoute', 'quality', 'move', 'moveCands');
   clearInterval(S.tickTimer);
   const call = S.call, dc = S.dc;
   S.call = null;
@@ -2480,11 +2679,17 @@ class MqttLink {
   // ничего не приходит (так бывает в российских сетях: связь с зарубежным сервером вдруг подвисает, но не рвётся).
   // Тогда звонки и сообщения до нас не доходят, хотя наши уходят. Подключаемся заново: на новом соединении
   // всё снова идёт, а предложение звонка брокер держит отложенным — телефон зазвонит.
-  keepalive() {
+  keepalive(wait = 8000) {
     const sent = Date.now();
     this.raw(new Uint8Array([0xc0, 0]));
     clearTimeout(this.pongTimer);
-    this.pongTimer = setTimeout(() => { if (this.ready && !(this.lastRx >= sent)) this.restart(); }, 8000);
+    this.pongTimer = setTimeout(() => { if (this.ready && !(this.lastRx >= sent)) this.restart(); }, wait);
+  }
+  wake() {
+    if (this.ready && this.ws.readyState === 1) return this.keepalive(2000);
+    clearTimeout(this.retryTimer);
+    this.backoff = 2000;
+    this.restart();
   }
   restart() {
     const ws = this.ws;
@@ -2497,7 +2702,8 @@ class MqttLink {
   }
   retry() {
     clearTimeout(this.retryTimer);
-    this.retryTimer = setTimeout(() => this.connect(), this.backoff);
+    // Телефон только что сменил сеть и закрыл старые соединения — новое открываем сразу, в новой сети.
+    this.retryTimer = setTimeout(() => this.connect(), Date.now() - (Relay.woke || 0) < 3000 && this.backoff < 4000 ? 200 : this.backoff);
     this.backoff = Math.min(30000, this.backoff * 2);
   }
   connectPacket() {
@@ -2593,6 +2799,11 @@ const Relay = {
   },
   publish(topic, payload, retain = false) { this.links.forEach(l => l.publish(topic, payload, retain)); },
   online() { return this.links.some(l => l.ready); },
+  wake() {
+    if (Date.now() - (this.woke || 0) < 500) return;   // «интернет вернулся» и «сеть сменилась» приходят парой
+    this.woke = Date.now();
+    this.links.forEach(l => l.wake());
+  },
   changed() { renderRelay(); },
   async receive(topic, payload, retained, link) {
     if (this.ownTopics.has(topic)) return onOwnPresence(topic, payload, link);
@@ -3431,6 +3642,7 @@ async function onCallSignal(c, d) {
     if (ringing?.d.callId === d.callId) missedCall(ringing.c, d.callId);
     return;
   }
+  if (['ask', 'move', 'moved', 'cands', 'gone'].includes(d.t)) return onMoveSignal(c, d);
   if (S.contact !== c || S.callId !== d.callId) return;
   if (d.t === 'answer' && S.awaiting) {
     const call = S.call;
