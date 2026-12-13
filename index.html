@@ -107,7 +107,28 @@
 
   .controls { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; justify-content: center; gap: 12px; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
   #call.remote-on .controls { background: linear-gradient(transparent, rgba(0,0,0,.55)); }
-  #call.controlling #remoteVideo { cursor: crosshair; touch-action: none; }
+  /* Управляем чужим компьютером: его экран — целиком над кнопками, иначе они закрывают панель задач и «Пуск». */
+  #call.controlling #remoteVideo { height: calc(100% - 84px - env(safe-area-inset-bottom)); cursor: crosshair; touch-action: none; }
+  #call.controlling .controls { padding-top: 14px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); background: #15171c; }
+  #call.controlling #localVideo { display: none; }
+  #call.controlling #minBtn { top: auto; bottom: calc(21px + env(safe-area-inset-bottom)); }
+  #call.controlling #callInfo { top: auto; bottom: calc(27px + env(safe-area-inset-bottom)); }
+  @media (max-width: 900px) { #call.controlling #minBtn, #call.controlling #callInfo { display: none; } }
+  #remoteCursor { position: absolute; left: 0; top: 0; z-index: 2; width: 22px; height: 22px; pointer-events: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+  .ctl b { display: none; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  @media (min-width: 860px) {
+    #ctlBtn:not([hidden]) { display: flex; align-items: center; gap: 9px; width: auto; padding: 0 20px 0 16px; border-radius: 27px; }
+    #ctlBtn b { display: inline; }
+  }
+  /* Подсказка к окну выбора экрана в браузере: что нажать первым, что вторым. */
+  .pick-how { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 0 18px; font-size: 14px; line-height: 1.3; }
+  .pick-how > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .pick-how .scr { display: grid; place-items: center; width: 92px; height: 56px; border: 3px solid var(--accent); border-radius: 8px; background: rgba(58,131,247,.18); }
+  .pick-how .scr::after { content: ""; width: 60px; height: 30px; border-radius: 3px; background: linear-gradient(#8fb9ff 70%, #39424f 70%); }
+  .pick-how .go { display: grid; place-items: center; height: 56px; }
+  .pick-how i { font-style: normal; }
+  .pick-how .go span { padding: 8px 14px; border-radius: 999px; background: #1a73e8; color: #fff; font-weight: 600; }
+  .ring-card.wide { width: min(400px, 100%); }
   .ctl-bar { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 50%; z-index: 30; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 24px); padding: 6px 6px 6px 16px; border-radius: 999px; background: var(--danger); color: #fff; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.35); transform: translateX(-50%); }
   .ctl-bar .btn { flex: none; width: auto; padding: 7px 14px; background: rgba(0,0,0,.25); color: #fff; }
   .ctl-ask-btns { display: flex; gap: 10px; }
@@ -329,6 +350,7 @@
 
 <section id="call" class="screen">
   <video id="remoteVideo" autoplay playsinline></video>
+  <svg id="remoteCursor" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M4 2v17l4.6-4.3 2.9 6.6 3-1.3-2.9-6.5H18z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>
   <video id="localVideo" autoplay muted playsinline hidden></video>
   <button id="minBtn" class="ctl" type="button" title="Свернуть: к контактам и переписке, звонок продолжится"><i data-i="back"></i></button>
   <div id="callInfo" hidden><span id="timer">00:00</span><span id="remoteMuted" title="У собеседника выключен микрофон" hidden><i data-i="micOff"></i></span></div>
@@ -375,7 +397,7 @@
     <button id="speakerBtn" class="ctl" type="button" title="Громкая связь" hidden><i data-i="speaker"></i></button>
     <button id="flipBtn" class="ctl" type="button" title="Повернуть камеру" hidden><i data-i="flip"></i></button>
     <button id="screenBtn" class="ctl" type="button"><i data-i="screen"></i></button>
-    <button id="ctlBtn" class="ctl" type="button" title="Управлять компьютером собеседника" hidden><i data-i="pointer"></i></button>
+    <button id="ctlBtn" class="ctl" type="button" title="Управлять компьютером собеседника" hidden><i data-i="pointer"></i><b id="ctlBtnText">Управлять</b></button>
     <button id="chatBtn" class="ctl" type="button" title="Чат"><i data-i="chat"></i><span id="chatBadge" class="badge" hidden></span></button>
     <button id="linkBtn" class="ctl" type="button" title="Скопировать ссылку"><i data-i="link"></i></button>
     <button id="hangBtn" class="ctl hang" type="button" title="Завершить"><i data-i="phone"></i></button>
@@ -445,9 +467,13 @@
 </section>
 
 <div id="ctlAsk" class="ring" hidden>
-  <div class="ring-card">
+  <div class="ring-card wide">
     <h2 id="ctlAskTitle"></h2>
-    <p class="sub" id="ctlAskSub">Для этого на компьютере должна быть запущена программа «Помощник Звонилки». Остановить можно в любой момент.</p>
+    <p class="sub" id="ctlAskSub"></p>
+    <div id="ctlAskHow" class="pick-how" hidden>
+      <div><i class="scr"></i><span>1. Щёлкните по картинке экрана</span></div>
+      <div><i class="go"><span>Поделиться</span></i><span>2. Потом — синюю кнопку</span></div>
+    </div>
     <div class="ctl-ask-btns">
       <button id="ctlDeny" class="btn btn-ghost" type="button">Нет</button>
       <button id="ctlAllow" class="btn btn-primary" type="button">Разрешить</button>
@@ -455,10 +481,13 @@
   </div>
 </div>
 <div id="ctlHelp" class="ring" hidden>
-  <div class="ring-card">
+  <div class="ring-card wide">
     <h2 id="ctlHelpTitle"></h2>
     <p id="ctlHelpText" class="sub"></p>
-    <button id="ctlHelpOk" class="btn btn-primary" type="button">Понятно</button>
+    <div class="ctl-ask-btns">
+      <button id="ctlHelpOk" class="btn btn-ghost" type="button">Понятно</button>
+      <button id="ctlHelpGo" class="btn btn-primary" type="button" hidden></button>
+    </div>
   </div>
 </div>
 <div id="ctlBar" class="ctl-bar" hidden><span id="ctlBarText"></span><button id="ctlBarStop" class="btn" type="button">Остановить</button></div>
@@ -497,7 +526,7 @@
 <script>
 'use strict';
 
-const PAGE_VERSION = 2026121201;   // при каждой выкладке — новое число здесь и в version.txt (см. «обновление страницы»)
+const PAGE_VERSION = 2026121301;   // при каждой выкладке — новое число здесь и в version.txt (см. «обновление страницы»)
 
 // Свой сервер в Петербурге: реле для вызовов и посредник для разговора. С ноября 2026-го российские провайдеры
 // замораживают соединения с зарубежными облаками (AWS, Hetzner и др.) примерно после 16 КБ — а оба общественных реле
@@ -583,6 +612,13 @@ const onAndroid = /Android/i.test(navigator.userAgent);
 const onWindows = /Windows/i.test(navigator.userAgent);
 // Звонилка в программе для Windows (WebView2): трей, окно всплывает при звонке, удалённая помощь без помощника.
 const Desk = window.chrome?.webview ? { send(m) { try { window.chrome.webview.postMessage(m); } catch (e) {} } } : null;
+const DeskInfo = window.zvDeskInfo || {};   // что умеет программа для Windows (в прежних версиях — пусто)
+// Настоящая версия Windows — для журнала и помощи: в строке браузера она всегда «10», даже на Windows 7.
+let osName = DeskInfo.os || '';
+if (!osName && onWindows) navigator.userAgentData?.getHighEntropyValues?.(['platformVersion']).then(v => {
+  const n = parseFloat(v.platformVersion);
+  osName = n >= 13 ? 'Windows 11' : n >= 1 ? 'Windows 10' : n >= 0.3 ? 'Windows 8.1' : n >= 0.2 ? 'Windows 8' : n > 0 ? 'Windows 7' : '';
+}, () => {});
 const S = {
   mode: 'server',   // 'server' — через сигнальный сервер, 'direct' — обмен ссылками без сервера
   room: null, peer: null, call: null, dc: null, role: null,
@@ -876,9 +912,10 @@ function updateControls() {
   $('flipBtn').disabled = S.camBusy;
   $('screenBtn').classList.toggle('is-on', !!S.screen);
   $('screenBtn').title = S.screen ? 'Остановить показ экрана' : 'Показать экран';
-  $('ctlBtn').hidden = !(S.connected && S.remote.screen && S.chatWith);
+  $('ctlBtn').hidden = !(S.connected && S.chatWith && (S.remote.screen || S.remote.pc));
   $('ctlBtn').classList.toggle('is-on', !!S.ctlOn);
-  $('ctlBtn').title = S.ctlOn ? 'Остановить управление' : 'Управлять компьютером собеседника';
+  $('ctlBtn').title = S.ctlOn ? 'Закончить управление' : 'Управлять компьютером собеседника';
+  $('ctlBtnText').textContent = S.ctlOn ? 'Закончить' : 'Управлять';
   $('speakerBtn').hidden = !App?.callAudio;
   $('speakerBtn').classList.toggle('is-on', S.speaker);
   $('speakerBtn').title = S.speaker ? 'Выключить громкую связь' : 'Громкая связь';
@@ -1058,24 +1095,39 @@ const Meter = {
 
 async function toggleScreen() {
   if (S.screen) return stopScreen();
+  const r = await shareScreen();
+  if (r === 'ok') toast('Собеседник видит ваш экран. Остановить — та же кнопка.', 5000);
+  else if (r === 'cancel' && !Desk) toast('Экран не показан: сначала щёлкните по картинке экрана, потом нажмите «Поделиться».', 8000);
+  else if (r !== 'gone' && r !== 'cancel') toast('Не получилось показать экран.', 5000);
+}
+// Наша программа отдаёт весь экран сразу, браузер открывает своё окно выбора.
+// 'ok' — показываем; 'cancel' — в окне выбора нажали «Отмена»; 'fail' — не вышло; 'gone' — звонок уже кончился.
+async function shareScreen() {
   let track;
   // Сразу предлагаем «Весь экран»: только так можно управлять компьютером удалённо.
   try { track = (await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'monitor' }, audio: false })).getVideoTracks()[0]; }
-  catch (e) { return; }
-  if (!S.media) { track.stop(); return; }
+  catch (e) { return e.name === 'NotAllowedError' ? 'cancel' : 'fail'; }
+  if (!S.media) { track.stop(); return 'gone'; }
+  if (S.screen) { const old = S.screen; S.screen = null; old.stop(); }
   track.contentHint = 'detail';
   track.addEventListener('ended', () => { if (S.screen === track) stopScreen(); });
   S.screen = track;
+  Desk?.send({ t: 'screen', on: true });   // программа сообщает, где стрелка мыши: сама она в картинку не попадает
   videoChanged();
+  return 'ok';
 }
 function stopScreen() {
   const t = S.screen;
   if (!t) return;
   S.screen = null;
   t.stop();
+  Desk?.send({ t: 'screen', on: false });
   stopRemote(true);   // экран больше не виден — управлять нельзя
   videoChanged();
 }
+window.chrome?.webview?.addEventListener?.('message', e => {
+  if (e.data?.t === 'cur' && S.screen) ctlSend({ type: 'cur', x: e.data.x, y: e.data.y });
+});
 
 // ---------- служебный канал: камера и микрофон собеседника ----------
 
@@ -1083,7 +1135,7 @@ function sendState() {
   updateChatInput();
   const dc = S.dc;
   if (!dc || !dc.open || !S.media) return;
-  try { dc.send({ type: 'state', video: !!ownVideo(), mic: S.micOn, screen: !!S.screen, move: 1 }); } catch (e) {}
+  try { dc.send({ type: 'state', video: !!ownVideo(), mic: S.micOn, screen: !!S.screen, move: 1, pc: canShowScreen ? (Desk ? 'desk' : 'browser') : '' }); } catch (e) {}
 }
 function onData(d) {
   if (!d || typeof d !== 'object') return;
@@ -1092,39 +1144,88 @@ function onData(d) {
   else if (d.type === 'who' && typeof d.tag === 'string' && typeof d.nonce === 'string') onWho(d);
   else if (d.type === 'proof' && typeof d.mac === 'string') onProof(d);
   else if (d.type === 'ctl' && Array.isArray(d.e)) onCtlEvent(d.e);
+  else if (d.type === 'cur') showRemoteCursor(d.x, d.y);
   else if (d.type === 'ctl-ask') onCtlAsk();
+  else if (d.type === 'ctl-step') onCtlStep(d.step);
   else if (d.type === 'ctl-ok') onCtlOk();
   else if (d.type === 'ctl-no') onCtlNo(d.reason);
   else if (d.type === 'ctl-stop') { stopRemote(false); endControl(false); }
 }
 function onState(d) {
-  S.remote = { video: !!d.video, mic: !!d.mic, screen: !!d.screen, known: true };
+  S.remote = { video: !!d.video, mic: !!d.mic, screen: !!d.screen, known: true, pc: d.pc === 'desk' || d.pc === 'browser' ? d.pc : '' };
   if (S.call && d.move) S.call.canMove = true;
-  if (!S.remote.screen) endControl(false);
+  if (!S.remote.screen) { endControl(false); $('remoteCursor').toggleAttribute('hidden', true); }
   updateRemoteView();
   updateControls();
   callAudio();
 }
 
 // ---------- удалённая помощь: управление компьютером собеседника ----------
-// Тот, кто помогает, видит показанный экран и нажимает «Управлять». Собеседник разрешает — и его звонилка
-// передаёт движения мыши и нажатия клавиш программе «Помощник Звонилки» на его же компьютере (127.0.0.1).
+// Помощник нажимает «Управлять», у собеседника появляется один вопрос — «Разрешить?». После «Разрешить»:
+//  — в программе для Windows сразу и показ экрана, и управление;
+//  — в браузере сначала окно выбора экрана (его показывает сам браузер), а мышь и клавиши передаются программе
+//    «Звонилка» (или прежнему «Помощнику») на том же компьютере через 127.0.0.1.
 // Только с контактом (собеседник проверен ключом пары), только «Весь экран», остановить — в любой момент.
 
-const HELPER_URL = 'ws://127.0.0.1:47231/';   // тот же номер — в helper/ZvonilkaHelper.cs
-const Remote = { ws: null, on: false, desk: false };   // нашим компьютером управляют (desk — через программу для Windows)
+const HELPER_URL = 'ws://127.0.0.1:47231/';   // тот же номер — в LocalHelper.cs и ZvonilkaHelper.cs
+const canShowScreen = onWindows && !App && !!navigator.mediaDevices?.getDisplayMedia;
+// нашим компьютером управляют (desk — через эту программу, ws — через программу рядом с браузером);
+// ownScreen — экран показали ради помощи: кончилась помощь — кончился и показ
+const Remote = { ws: null, on: false, desk: false, ownScreen: false, step: 0 };
 
 function ctlSend(msg) {
   try { if (S.dc?.open) S.dc.send(msg); } catch (e) {}
 }
+function wholeScreen() {
+  const surface = S.screen?.getSettings?.().displaySurface;
+  return !!S.screen && (!surface || surface === 'monitor');
+}
 function onCtlAsk() {
   const c = S.chatWith;
   if (!c) return ctlSend({ type: 'ctl-no', reason: 'contact' });
-  const surface = S.screen?.getSettings?.().displaySurface;
-  if (!S.screen || (surface && surface !== 'monitor')) return ctlSend({ type: 'ctl-no', reason: 'screen' });
-  $('ctlAskTitle').textContent = c.name + ' просит управлять вашим компьютером';
-  if (Desk) $('ctlAskSub').textContent = 'Остановить можно в любой момент.';
+  if (!canShowScreen) return ctlSend({ type: 'ctl-no', reason: 'device' });
+  if (Remote.on) return ctlSend({ type: 'ctl-ok' });
+  ctlQuestion(c.name + ' просит управлять вашим компьютером', 'Разрешить');
+  ctlSend({ type: 'ctl-step', step: 'seen' });
+  ctlChime();
+}
+// Вопрос, а в браузере, если экран ещё не показан, — и подсказка, что нажать в окне выбора.
+function ctlQuestion(title, yes) {
+  const picker = !wholeScreen() && !(Desk && DeskInfo.autoScreen);
+  const maybe = picker && Desk && DeskInfo.bar;   // программа новая, но движок старый: окно выбора может и не открыться
+  $('ctlHelp').hidden = true;
+  $('ctlAskTitle').textContent = title;
+  $('ctlAskSub').textContent = picker
+    ? (maybe ? 'Если откроется окно выбора экрана:' : 'После «' + yes + '» откроется окно выбора экрана:')
+    : 'Собеседник увидит ваш экран и сможет нажимать за вас. Остановить можно в любой момент.';
+  $('ctlAskHow').hidden = !picker;
+  $('ctlAllow').textContent = yes;
   $('ctlAsk').hidden = false;
+  Desk?.send({ t: 'ctlAsk', name: S.chatWith?.name || '' });   // программа выводит окно на передний план
+}
+// Два мягких тона: вопрос мог появиться, когда на звонилку не смотрят.
+function ctlChime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    ctx.resume().catch(() => {});
+    [660, 880].forEach((hz, i) => {
+      const t = ctx.currentTime + i * 0.18, osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.frequency.value = hz;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.15, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.32);
+    });
+    setTimeout(() => ctx.close().catch(() => {}), 900);
+  } catch (e) {}
+}
+function ctlDeny() {
+  $('ctlAsk').hidden = $('ctlHelp').hidden = true;
+  Remote.step++;
+  dropOwnScreen();
+  ctlSend({ type: 'ctl-no', reason: 'denied' });
 }
 // Сайту из интернета Chrome даёт связаться с программой на этом же компьютере, только если человек
 // разрешил «доступ к локальной сети» (браузер спрашивает при первой попытке).
@@ -1134,43 +1235,88 @@ async function localAccess() {
 }
 function ctlStarted() {
   Remote.on = true;
-  $('ctlBarText').textContent = 'Вашим компьютером управляет ' + (S.chatWith?.name || 'собеседник');
+  const name = S.chatWith?.name || 'собеседник';
+  if (Remote.desk) Desk.send({ t: 'ctlOn', name });
+  else try { Remote.ws.send(JSON.stringify({ name })); } catch (e) {}
+  $('ctlBarText').textContent = 'Вашим компьютером управляет ' + name;
   $('ctlBar').hidden = false;
   ctlSend({ type: 'ctl-ok' });
 }
+// Весь путь от «Разрешить» до управления. Каждый шаг ждёт человека, и за это время звонок или сама просьба
+// могли закончиться, — поэтому после ожиданий сверяем номер шага.
 async function ctlAllow() {
-  $('ctlAsk').hidden = true;
-  stopRemote(false);
-  // Программа для Windows нажимает сама — помощник не нужен.
+  $('ctlAsk').hidden = $('ctlHelp').hidden = true;
+  const step = ++Remote.step, alive = () => step === Remote.step && S.connected;
+  if (!wholeScreen()) {
+    if (!(Desk && DeskInfo.autoScreen)) ctlSend({ type: 'ctl-step', step: 'pick' });
+    const r = await shareScreen();
+    if (r === 'ok') Remote.ownScreen = true;
+    if (!alive()) return dropOwnScreen();
+    if (r !== 'ok' || !wholeScreen()) {
+      dropOwnScreen();
+      ctlSend({ type: 'ctl-step', step: 'retry' });
+      return ctlQuestion(r === 'ok' ? 'Нужен весь экран, а не одно окно' : 'Экран пока не показан', 'Ещё раз');
+    }
+  }
+  // Программа для Windows нажимает сама.
   if (Desk) { Remote.desk = true; return ctlStarted(); }
-  toast('Подключаемся к «Помощнику Звонилки»… Если браузер спросит о доступе к устройствам в локальной сети, нажмите «Разрешить».', 8000);
-  let ws;
-  try { ws = new WebSocket(HELPER_URL); } catch (e) { return helperMissing(); }
-  let opened = false;
-  const failed = async () => { if (await localAccess() === 'denied') localBlocked(); else helperMissing(); };
-  const timer = setTimeout(() => { if (!opened) { try { ws.close(); } catch (e) {} failed(); } }, 30000);
-  ws.onopen = () => {
-    opened = true;
-    clearTimeout(timer);
-    Remote.ws = ws;
-    ctlStarted();
-  };
-  ws.onerror = () => { if (!opened) { clearTimeout(timer); failed(); } };
-  ws.onclose = () => { if (Remote.ws === ws) stopRemote(true); };
+  const ws = await helperConnect(30000);
+  if (!alive()) { try { ws?.close(); } catch (e) {} return dropOwnScreen(); }
+  if (ws) return helperReady(ws);
+  if (await localAccess() === 'denied') return localBlocked();
+  helperMissing();
 }
+// Программа на этом же компьютере. Не запущена — отказ сразу; долго — браузер ждёт ответа человека о доступе.
+function helperConnect(ms) {
+  return new Promise(done => {
+    let ws;
+    try { ws = new WebSocket(HELPER_URL); } catch (e) { return done(null); }
+    const timer = setTimeout(() => { try { ws.close(); } catch (e) {} done(null); }, ms);
+    ws.onopen = () => { clearTimeout(timer); done(ws); };
+    ws.onerror = () => { clearTimeout(timer); done(null); };
+  });
+}
+function helperReady(ws) {
+  Remote.ws = ws;
+  ws.onerror = null;
+  ws.onclose = () => { if (Remote.ws === ws) stopRemote(true); };   // там нажали «Остановить» или закрыли программу
+  ctlStarted();
+}
+// Экран уже виден, не хватает только программы. Она установлена — просим браузер её включить и подключаемся.
 function helperMissing() {
-  ctlHelp('Помощник не отвечает', 'Запустите программу «Помощник Звонилки» — должно появиться её окно. Потом собеседник снова нажмёт «Управлять».');
-  ctlSend({ type: 'ctl-no', reason: 'helper' });
+  ctlSend({ type: 'ctl-step', step: 'helper' });
+  ctlHelp('Остался один шаг', 'Нажмите «Включить». Браузер спросит, открыть ли приложение «Звонилка», — нажмите «Открыть».', 'Включить', async () => {
+    const step = ++Remote.step, alive = () => step === Remote.step && S.connected && S.screen;
+    const f = document.createElement('iframe');   // не location: иначе браузер решит, что мы уходим со страницы звонка
+    f.hidden = true;
+    f.src = 'zvonilka:help';
+    document.body.append(f);
+    later('ctlFrame', 60000, () => f.remove());
+    for (const until = Date.now() + 45000; Date.now() < until && alive();) {
+      const ws = await helperConnect(10000);
+      if (ws && alive()) return helperReady(ws);
+      if (ws) try { ws.close(); } catch (e) {}
+      await new Promise(r => setTimeout(r, 1000));
+    }
+    if (!alive()) return;
+    ctlSend({ type: 'ctl-no', reason: 'helper' });
+    ctlHelp('Программа «Звонилка» не запустилась', 'Запустите файл «Звонилка для Windows», который вам прислали. Потом собеседник снова нажмёт «Управлять». Экран он пока видит.');
+  });
 }
 function localBlocked() {
-  ctlHelp('Браузер не пускает к помощнику',
+  ctlHelp('Браузер не пускает к программе',
     'Нажмите на значок слева от адреса сайта → «Локальная сеть» (или «Устройства в локальной сети») → «Разрешить». ' +
     'Потом собеседник снова нажмёт «Управлять».');
   ctlSend({ type: 'ctl-no', reason: 'blocked' });
 }
-function ctlHelp(title, text) {
+function ctlHelp(title, text, go = '', action = null) {
   $('ctlHelpTitle').textContent = title;
   $('ctlHelpText').textContent = text;
+  $('ctlHelpGo').hidden = !go;
+  $('ctlHelpGo').textContent = go;
+  $('ctlHelpGo').onclick = () => { $('ctlHelp').hidden = true; action?.(); };
+  $('ctlHelpOk').textContent = go ? 'Нет' : 'Понятно';
+  $('ctlHelpOk').onclick = () => go ? ctlDeny() : ($('ctlHelp').hidden = true);
   $('ctlHelp').hidden = false;
 }
 function onCtlEvent(e) {
@@ -1178,39 +1324,61 @@ function onCtlEvent(e) {
   if (Remote.desk) return Desk.send({ t: 'input', e });
   if (Remote.ws?.readyState === 1) Remote.ws.send(JSON.stringify(e));
 }
+// Экран, показанный только ради помощи, после неё больше не показываем.
+function dropOwnScreen() {
+  if (!Remote.ownScreen) return;
+  Remote.ownScreen = false;
+  stopScreen();
+}
 function stopRemote(notify) {
   const ws = Remote.ws;
   Remote.ws = null;
+  Remote.step++;
   if (ws) try { ws.close(); } catch (e) {}
   if (Remote.desk) { Remote.desk = false; Desk.send({ t: 'inputStop' }); }
-  $('ctlAsk').hidden = true;
-  if (!Remote.on) return;
-  Remote.on = false;
-  $('ctlBar').hidden = true;
-  if (notify) ctlSend({ type: 'ctl-stop' });
+  $('ctlAsk').hidden = $('ctlHelp').hidden = true;
+  if (Remote.on) {
+    Remote.on = false;
+    $('ctlBar').hidden = true;
+    if (notify) ctlSend({ type: 'ctl-stop' });
+  }
+  dropOwnScreen();
 }
 
 // Сторона того, кто помогает.
 function toggleControl() {
   if (S.ctlOn) return endControl(true);
   ctlSend({ type: 'ctl-ask' });
-  toast('Спросили разрешение у собеседника…', 4000);
+  toast('Спросили разрешение у собеседника…', 6000);
+}
+// Что сейчас происходит у собеседника — чтобы подсказывать ему голосом.
+function onCtlStep(step) {
+  const text = {
+    seen: S.remote.pc === 'browser'
+      ? 'Собеседник говорит из браузера, а не из программы. Пусть нажмёт «Разрешить», потом выберет экран.'
+      : 'У собеседника на экране вопрос. Пусть нажмёт «Разрешить».',
+    pick: 'У собеседника открылось окно выбора. Подскажите: сначала щёлкнуть по картинке экрана, потом «Поделиться».',
+    retry: 'Экран не выбран. Пусть нажмёт «Ещё раз», щёлкнет по картинке экрана, потом «Поделиться».',
+    helper: 'Экран видно. Для управления пусть нажмёт «Включить», а потом «Открыть».',
+  }[step];
+  if (text) toast(text, 20000);
 }
 function onCtlOk() {
   S.ctlOn = true;
   $('remoteVideo').classList.remove('cover');   // для точных координат экран должен быть виден целиком
   $('call').classList.add('controlling');
   updateControls();
-  toast('Вы управляете компьютером собеседника. Остановить — снова нажмите кнопку с курсором.', 6000);
+  toast('Вы управляете компьютером собеседника. Закончить — кнопка с курсором.', 6000);
 }
 function onCtlNo(reason) {
   toast({
     contact: 'Управлять можно только компьютером своего контакта.',
+    device: 'Собеседник сейчас не за компьютером с Windows.',
     screen: 'Попросите собеседника показать весь экран: кнопка с монитором → «Весь экран».',
-    helper: 'У собеседника не запущен «Помощник Звонилки».',
-    blocked: 'У собеседника браузер не пускает к помощнику. Подскажите: значок слева от адреса сайта → «Локальная сеть» → «Разрешить».',
+    helper: 'Экран видно, но управлять нельзя: у собеседника не запущена программа «Звонилка».',
+    blocked: 'У собеседника браузер не пускает к программе. Подскажите: значок слева от адреса сайта → «Локальная сеть» → «Разрешить».',
     denied: 'Собеседник не разрешил управление.',
-  }[reason] || 'Управление не включилось.', 6000);
+  }[reason] || 'Управление не включилось.', 8000);
 }
 function endControl(notify) {
   if (!S.ctlOn) return;
@@ -1218,6 +1386,17 @@ function endControl(notify) {
   $('call').classList.remove('controlling');
   updateControls();
   if (notify) ctlSend({ type: 'ctl-stop' });
+  else if (S.connected) toast('Управление закончилось.', 4000);
+}
+// Стрелка мыши собеседника поверх его экрана: наша программа передаёт её отдельно.
+function showRemoteCursor(x, y) {
+  const v = $('remoteVideo'), el = $('remoteCursor');
+  const ok = S.remote.screen && v.videoWidth && x >= 0 && x <= 1 && y >= 0 && y <= 1;
+  el.toggleAttribute('hidden', !ok);
+  if (!ok) return;
+  const w = v.clientWidth, h = v.clientHeight, fit = v.classList.contains('cover') ? Math.max : Math.min;
+  const k = fit(w / v.videoWidth, h / v.videoHeight), vw = v.videoWidth * k, vh = v.videoHeight * k;
+  el.style.transform = `translate(${((w - vw) / 2 + x * vw - 3).toFixed(1)}px, ${((h - vh) / 2 + y * vh - 2).toFixed(1)}px)`;
 }
 // Точка на показанном экране в долях (0…1) с учётом полей вокруг видео.
 function ctlPoint(e, clamp) {
@@ -1383,6 +1562,7 @@ function resetChat() {
 }
 function linkChat(c) {
   S.chatWith = c;
+  updateControls();
   renderCallChat();
   updateChatInput();
   updateBadge();
@@ -1749,6 +1929,7 @@ function onConnected() {
   S.tickTimer = setInterval(tick, 1000);
   sendState();
   updateRemoteView();
+  updateControls();   // состояние собеседника могло прийти чуть раньше соединения
   Ringback.stop();
   if (S.call?.peerConnection) watchQuality(S.call);
   // Браузер сам выбирает, куда выводить звук разговора, когда тот начинается, — потом ставим выбранное.
@@ -1947,7 +2128,7 @@ function reportCall(kind, call, { reason = '', rows = null } = {}) {
     const r = {
       kind, v: PAGE_VERSION, at: new Date().toISOString(), me: Me.name || '', peer: S.contact?.name || S.chatWith?.name || '',
       callId: S.callId || '', role: S.role || '',
-      dev: [App ? 'телефон' : Desk ? 'программа' : 'браузер', netName()].filter(Boolean).join(', '),
+      dev: [App ? 'телефон' : Desk ? ('программа ' + (DeskInfo.v || '')).trim() : 'браузер', osName, netName()].filter(Boolean).join(', '),
       ua: navigator.userAgent.replace(/Mozilla\/5\.0 |AppleWebKit\/[\d.]+ |\(KHTML, like Gecko\) |Safari\/[\d.]+|Mobile /g, '').trim().slice(0, 140),
       reason, dur: S.connected && S.startedAt ? Math.round((Date.now() - S.startedAt) / 1000) : 0,
       q: call ? qualityLine(call) : '',
@@ -2002,10 +2183,12 @@ function dropCall() {
   }
   if (call) try { call.close(); } catch (e) {}
   S.remote = { video: false, mic: true, known: false };
+  $('remoteCursor').toggleAttribute('hidden', true);
   $('remoteVideo').srcObject = null;
   $('unmuteBtn').hidden = true;
   $('callInfo').hidden = true;
   updateRemoteView();
+  updateControls();
   updateChatInput();
   updateCallBar();
 }
@@ -2913,8 +3096,11 @@ function parseAddLink(hash) {
 }
 
 let pendingAdd = null;
-function openAddScreen(add) {
+function openAddScreen(add, here = /[?&]nodesk\b/.test(location.search)) {
   pendingAdd = add;
+  $('addSubmit').textContent = 'Добавить';
+  $('addCancel').textContent = 'Отмена';
+  $('addCancel').onclick = toHome;
   $('addTitle').textContent = add.expired ? 'Приглашение устарело' : add.name + ' приглашает вас в контакты';
   $('addSub').textContent = add.expired
     ? 'Ссылка-приглашение действует 12 часов. Попросите прислать новую.'
@@ -2926,7 +3112,7 @@ function openAddScreen(add) {
   // главная кнопка передаёт приглашение туда; добавить в браузере можно ниже, если приложения нет.
   // На компьютере так же с программой для Windows, пока браузер с ней не связан: иначе контакт в неё не попадёт.
   const toApp = !App && onAndroid && !add.expired;
-  const toDesk = !App && !Desk && onWindows && !Me.sync && !add.expired;
+  const toDesk = !App && !Desk && onWindows && !Me.sync && !add.expired && !here;
   $('openInApp').hidden = !toApp;
   $('openInDesk').hidden = $('openInDeskHint').hidden = !toDesk;
   $('addBrowserHint').hidden = !toApp && !toDesk;
@@ -2937,6 +3123,19 @@ function openAddScreen(add) {
     + encodeURIComponent(location.href) + ';end';
   $('openInDesk').href = 'zvonilka:add/' + add.raw;
   show('addScreen');
+}
+// Приглашение ушло в программу. Если тут же добавить контакт и в браузере, звонки станут приходить сюда, мимо
+// программы: приглашение достаётся тому, кто ответил первым. Поэтому здесь остаётся только запасной путь.
+function addSentToDesk() {
+  const add = pendingAdd;
+  later('addSent', 800, () => {
+    if (!add || pendingAdd !== add) return;
+    $('addTitle').textContent = 'Продолжите в программе «Звонилка»';
+    $('addSub').textContent = 'Если браузер спросил, открыть ли приложение, нажмите «Открыть». В окне программы нажмите «Добавить», а эту вкладку закройте.';
+    for (const id of ['openInDesk', 'openInDeskHint', 'addBrowserHint', 'addNameHint', 'addForm']) $(id).hidden = true;
+    $('addCancel').textContent = 'Программа не открылась — добавить здесь';
+    $('addCancel').onclick = () => openAddScreen(add, true);
+  });
 }
 async function acceptContactLink() {
   const add = pendingAdd;
@@ -4263,6 +4462,7 @@ $('inviteCopyBtn').onclick = async () => {
 };
 $('pushBtn').onclick = () => Push.enable();
 $('addForm').onsubmit = e => { e.preventDefault(); acceptContactLink(); };
+$('openInDesk').addEventListener('click', addSentToDesk);
 $('addCancel').onclick = toHome;
 $('linkAccept').onclick = acceptDeviceLink;
 $('linkCancel').onclick = () => { pendingLink = null; toHome(); };
@@ -4278,6 +4478,7 @@ window.zvDesk = {
     if (S.active) return toast('Сначала завершите звонок, потом откройте ссылку ещё раз', 6000);
     location.hash = hash.slice(1);
   },
+  ctlStop() { stopRemote(true); },   // нажали «Остановить» на плашке программы
 };
 $('convBack').onclick = toHome;
 $('convCall').onclick = () => convContact && callContact(convContact);
@@ -4355,9 +4556,8 @@ document.addEventListener('visibilitychange', () => {
 $('remoteVideo').onclick = e => { if (!S.ctlOn) e.currentTarget.classList.toggle('cover'); };
 $('ctlBtn').onclick = toggleControl;
 $('ctlAllow').onclick = ctlAllow;
-$('ctlDeny').onclick = () => { $('ctlAsk').hidden = true; ctlSend({ type: 'ctl-no', reason: 'denied' }); };
+$('ctlDeny').onclick = ctlDeny;
 $('ctlBarStop').onclick = () => stopRemote(true);
-$('ctlHelpOk').onclick = () => { $('ctlHelp').hidden = true; };
 setupControlInput();
 $('unmuteBtn').onclick = () => { $('remoteVideo').play().catch(() => {}); $('unmuteBtn').hidden = true; };
 $('fileWarn').hidden = location.protocol !== 'file:';

@@ -1,4 +1,4 @@
-// Звонилка для Windows: та же звонилка с сайта, но в своём окне (WebView2 — движок Edge, встроенный в Windows).
+﻿// Звонилка для Windows: та же звонилка с сайта, но в своём окне (WebView2 — движок Edge, встроенный в Windows).
 // Крестик убирает её в трей — она остаётся на связи и всплывает при входящем звонке; запускается вместе
 // с Windows; компьютер не засыпает во время звонка; удалённая помощь работает без отдельного помощника.
 //
@@ -8,11 +8,11 @@
 // Сборка (компилятор есть в Windows, библиотеки WebView2 — из пакета Microsoft.Web.WebView2):
 //   csc /target:winexe /win32icon:../helper/icon.ico /r:Microsoft.Web.WebView2.Core.dll /r:Microsoft.Web.WebView2.WinForms.dll
 //       /r:System.Web.Extensions.dll /r:System.Net.Http.dll /r:Microsoft.CSharp.dll /resource:<каждая библиотека>
-//       /resource:..\index.html,page.html ZvonilkaDesktop.cs ..\helper\RemoteInput.cs
-// (встроенная копия страницы — на случай, если сайт недоступен).
+//       /resource:index.html,page.html ZvonilkaDesktop.cs RemoteInput.cs LocalHelper.cs HelpWindows.cs   (build.sh)
+// (встроенная копия страницы — на случай, если сайт недоступен). Библиотеки — 1.0.1518.46, последние для Windows 7 и 8.
 // Для проверки: --portable (не устанавливать), --dev (отдельная копия со своими данными, страницей можно
 // управлять через порт отладки 9333; с --site-down — будто сайт недоступен), --url=адрес, --selftest --dry
-// --log=путь, --tray (запуск в трей).
+// --log=путь, --tray (запуск в трей); с --dev ещё --args=ключи движка, --no-web (будто WebView2 нет), --no-show (окон не показывать).
 
 using System;
 using System.Collections.Generic;
@@ -40,8 +40,8 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Звонилка")]
 [assembly: AssemblyCompany("Mikhail Zhuravlev")]
 [assembly: AssemblyCopyright("Mikhail Zhuravlev")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 static class Program
 {
@@ -49,6 +49,10 @@ static class Program
     // --dev: отдельная копия для проверки — свои данные, настройки и окно, установленной Звонилке не мешает.
     public static string Name = "Zvonilka";
     public static bool Dev, SiteDown;
+    public static string ExtraArgs = "";
+    public static bool NoWeb, NoShow;      // только для проверки
+    public const string Version = "1.1";
+    public static string StartError;       // почему не запустилось своё окно (уйдёт в журнал)
     public static string AppDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Name); } }
     public static string InstalledExe { get { return Path.Combine(AppDir, "Zvonilka.exe"); } }
     static string OpenFile { get { return Path.Combine(AppDir, "open.txt"); } }
@@ -58,7 +62,7 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
-        bool portable = false, tray = false, selftest = false;
+        bool portable = false, tray = false, selftest = false, help = false;
         string url = Home, open = null;
         foreach (string a in args)
         {
@@ -70,6 +74,12 @@ static class Program
             else if (a == "--dry") RemoteInput.Dry = true;   // удалённая помощь только записывается
             else if (a.StartsWith("--url=")) url = a.Substring(6);
             else if (a.StartsWith("--log=")) logPath = a.Substring(6);
+            else if (a == "--no-web" && Dev) NoWeb = true;
+            else if (a == "--no-show" && Dev) NoShow = true;
+            else if (a.StartsWith("--setup=") && Dev) RuntimeSetup.Url = a.Substring(8);
+            // Браузер просит включить программу, чтобы собеседник мог управлять: окно не нужно, хватит значка.
+            else if (a.StartsWith("zvonilka:help", StringComparison.OrdinalIgnoreCase)) tray = help = true;
+            else if (a.StartsWith("--args=") && Dev) ExtraArgs = " " + a.Substring(7);   // проверка: ещё ключи для движка
             else if (a.StartsWith("zvonilka:", StringComparison.OrdinalIgnoreCase)) open = HashOf(a);
         }
         RemoteInput.Log = Log;
@@ -87,6 +97,7 @@ static class Program
         if (!first)
         {
             // Уже запущена — показываем её окно (и передаём ссылку, если открыли по ней).
+            if (help) return;
             if (open != null) try { File.WriteAllText(OpenFile, open); } catch { }
             try { EventWaitHandle.OpenExisting(@"Local\" + Name + ".Show").Set(); } catch { }
             return;
@@ -243,6 +254,55 @@ static class Program
         return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
     }
 
+    // «Windows 7 SP1 (7601), 64 бит» — для журнала звонков: на старых Windows многое устроено иначе.
+    public static string Os()
+    {
+        string name = "Windows";
+        try
+        {
+            using (RegistryKey k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
+            {
+                int b;
+                int.TryParse(k.GetValue("CurrentBuildNumber") as string, out b);
+                name = b >= 22000 ? "Windows 11" : b >= 10240 ? "Windows 10" : b >= 9600 ? "Windows 8.1" : b >= 9200 ? "Windows 8"
+                     : b >= 7601 ? "Windows 7 SP1" : b >= 7600 ? "Windows 7" : "Windows старая";
+                name += " (" + b + ")";
+            }
+        }
+        catch { }
+        return name + (Environment.Is64BitOperatingSystem ? ", 64 бит" : ", 32 бит");
+    }
+
+    // Своё окно не запустилось — сообщаем в журнал звонков на сервере: версия Windows и текст ошибки, больше ничего.
+    public static void ReportStart(string reason)
+    {
+        Log("своё окно не работает: " + reason);
+        if (Dev) return;
+        ThreadPool.QueueUserWorkItem(x =>
+        {
+            try
+            {
+                Dictionary<string, object> r = new Dictionary<string, object>();
+                r["kind"] = "desk";
+                r["v"] = "программа " + Version;
+                r["at"] = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
+                r["me"] = r["peer"] = r["callId"] = r["role"] = r["q"] = r["path"] = r["err"] = "";
+                r["dev"] = "программа";
+                r["ua"] = Os() + ", .NET " + Environment.Version;
+                r["reason"] = reason.Length > 600 ? reason.Substring(0, 600) : reason;
+                r["dur"] = 0;
+                r["rows"] = null;
+                r["ev"] = r["relays"] = new string[0];
+                using (WebClient w = new WebClient())
+                {
+                    w.Headers["Content-Type"] = "text/plain";
+                    w.UploadData("https://94-159-96-240.sslip.io/diag", Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(r)));
+                }
+            }
+            catch (Exception e) { Log("журнал: " + e.Message); }
+        });
+    }
+
     public static void Log(string s)
     {
         if (logPath == null) return;
@@ -275,6 +335,14 @@ class MainForm : Form
     CoreWebView2Environment env;
     string pendingOpen;   // ссылка zvonilka:, которую откроем, когда загрузится страница
     bool allowShow, quitting, keepNormalSize, pageReady;
+    bool browserMode;          // своё окно не запустилось: звонилка открывается в браузере, отсюда — только управление
+    readonly bool startedInTray;
+    ControlBar bar;            // плашка «Вашим компьютером управляет…»; не null — управление идёт
+    bool controlFromPage;      // управляют через это окно (иначе — через браузер)
+    readonly System.Windows.Forms.Timer cursorTimer = new System.Windows.Forms.Timer();
+    Point cursorSent = new Point(-1, -1);
+    int cursorSame;
+    LocalHelper helper;
     Size normalSize;
 
     int Px(double v) { return (int)Math.Round(v * scale); }
@@ -286,6 +354,7 @@ class MainForm : Form
         origin = new Uri(url).GetLeftPart(UriPartial.Authority);
         this.selftest = selftest;
         allowShow = !startInTray;
+        startedInTray = startInTray;
 
         Text = "Звонилка";
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
@@ -333,11 +402,28 @@ class MainForm : Form
 
         FormClosing += OnClosing;
         // Повторный запуск показывает это окно, новая версия при установке просит его закрыться.
-        Signal(@"Local\" + Program.Name + ".Show", () => { ShowApp(); OpenLink(Program.TakeOpened()); });
+        Signal(@"Local\" + Program.Name + ".Show", () =>
+        {
+            string opened = Program.TakeOpened();
+            if (opened == null || !browserMode) ShowApp();
+            OpenLink(opened);
+        });
         Signal(@"Local\" + Program.Name + ".Quit", Quit);
+
+        cursorTimer.Interval = 40;
+        cursorTimer.Tick += (s, e) => SendCursor();
+        List<string> origins = new List<string> { new Uri(Program.Home).GetLeftPart(UriPartial.Authority) };
+        if (Program.Dev) origins.Add(origin);
+        helper = new LocalHelper(origins.ToArray(),
+            name => Ui(() => BeginControl(name, false)), () => Ui(() => { if (!controlFromPage) EndControl(false); }));
 
         var unused = web.Handle;   // окно может быть скрыто (запуск в трей), а WebView2 нужен готовый элемент
         BeginInvoke((Action)StartWeb);
+    }
+
+    void Ui(Action action)
+    {
+        try { BeginInvoke(action); } catch { }
     }
 
     void Signal(string name, Action action)
@@ -352,7 +438,7 @@ class MainForm : Form
     // Запуск в трей: окно не показываем, пока не попросят.
     protected override void SetVisibleCore(bool value)
     {
-        if (!allowShow)
+        if (!allowShow || browserMode)
         {
             value = false;
             if (!IsHandleCreated) CreateHandle();
@@ -360,36 +446,74 @@ class MainForm : Form
         base.SetVisibleCore(value);
     }
 
+    // Своё окно. Нет компонента WebView2 — ставим его; не вышло (старая Windows, нет интернета) — звонилка
+    // открывается в браузере, а программа остаётся у часов и помогает с управлением.
     async void StartWeb()
     {
-        try
+        string failed = null;
+        for (int attempt = 0; ; attempt++)
         {
-            // Без притормаживания в фоне: звонилка в трее должна оставаться на связи и звонить
-            // (и звонить вслух, даже если после запуска с Windows в окно ещё ни разу не нажимали).
-            CoreWebView2EnvironmentOptions opts = new CoreWebView2EnvironmentOptions(
-                "--autoplay-policy=no-user-gesture-required " +
-                "--disable-background-timer-throttling --disable-renderer-backgrounding " +
-                "--disable-backgrounding-occluded-windows --disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling" +
-                (Program.Dev ? " --remote-debugging-port=9333" : ""));   // проверочная копия: управлять страницей из теста
-            opts.Language = "ru";
-            env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.AppDir, "Data"), opts);
-            await web.EnsureCoreWebView2Async(env);
-        }
-        catch (WebView2RuntimeNotFoundException)
-        {
-            if (MessageBox.Show("Для Звонилки нужен компонент Microsoft Edge WebView2. Открыть страницу загрузки?",
-                    "Звонилка", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
-                OpenExternal("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
-            Quit();
+            bool missing = false;
+            try
+            {
+                if (Program.NoWeb) throw new WebView2RuntimeNotFoundException("проверка");
+                await CreateWeb();
+                break;
+            }
+            catch (WebView2RuntimeNotFoundException e) { missing = true; failed = "нет WebView2: " + e.Message; }
+            catch (Exception e) { failed = e.ToString(); }
+            // Вместе с Windows запускаемся молча: установка и окна — только когда программу открыл человек.
+            if (missing && attempt == 0 && !startedInTray && await RuntimeSetup.Install(scale)) continue;
+            UseBrowser(failed + (Program.StartError == null ? "" : "; " + Program.StartError));
             return;
         }
-        catch (Exception e)
-        {
-            Program.Log("WebView2: " + e);
-            MessageBox.Show("Не получилось запустить Звонилку: " + e.Message, "Звонилка", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            Quit();
-            return;
-        }
+        SetupWeb();
+    }
+
+    async Task CreateWeb()
+    {
+        // Без притормаживания в фоне: звонилка в трее должна оставаться на связи и звонить
+        // (и звонить вслух, даже если после запуска с Windows в окно ещё ни разу не нажимали).
+        // Показ экрана — сразу весь экран, без окна выбора: разрешение спрашивает сама звонилка
+        // (use-fake-ui отвечает движку «разрешено» вместо человека; чужих страниц в этом окне не бывает).
+        CoreWebView2EnvironmentOptions opts = new CoreWebView2EnvironmentOptions(
+            "--autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream " +
+            "--disable-background-timer-throttling --disable-renderer-backgrounding " +
+            "--disable-backgrounding-occluded-windows --disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling" +
+            (Program.Dev ? " --remote-debugging-port=9333" : "") + Program.ExtraArgs);   // проверочная копия: управлять страницей из теста
+        opts.Language = "ru";
+        env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.AppDir, "Data"), opts);
+        await web.EnsureCoreWebView2Async(env);
+    }
+
+    // Показ экрана без окна выбора проверен на движках 109 (последний для Windows 7 и 8) и 158; на более старых
+    // окно выбора может открыться — тогда страница подскажет, что нажать.
+    int EngineVersion()
+    {
+        int v;
+        return int.TryParse((env.BrowserVersionString ?? "").Split('.')[0], out v) ? v : 0;
+    }
+
+    void UseBrowser(string reason)
+    {
+        browserMode = true;
+        Program.ReportStart(reason);
+        Hide();
+        if (startedInTray && pendingOpen == null) return;   // вместе с Windows — просто значок у часов
+        string h = pendingOpen;
+        pendingOpen = null;
+        OpenExternal(BrowserPage(h));
+        Balloon("Звонилка открыта в браузере", "Значок у часов оставьте: с ним можно будет помочь вам с компьютером.");
+    }
+
+    // ?nodesk — чтобы страница приглашения не предлагала снова «Открыть в программе».
+    string BrowserPage(string hash)
+    {
+        return startUrl.Split('#', '?')[0] + "?nodesk" + (hash ?? "");
+    }
+
+    async void SetupWeb()
+    {
         // Элемент WinForms не говорит странице, что окно спрятано в трей, — делаем это сами через его CoreWebView2Controller.
         FieldInfo field = typeof(WebView2).GetField("_coreWebView2Controller", BindingFlags.Instance | BindingFlags.NonPublic);
         if (field != null) controller = field.GetValue(web) as CoreWebView2Controller;
@@ -410,6 +534,9 @@ class MainForm : Form
             OpenExternal(e.Uri);
         };
         core.WebMessageReceived += OnMessage;
+        // Что умеет эта программа: страница с сайта работает и в прежних версиях.
+        await core.AddScriptToExecuteOnDocumentCreatedAsync("window.zvDeskInfo = " + json.Serialize(new Dictionary<string, object> {
+            { "v", Program.Version }, { "os", Program.Os() }, { "web", env.BrowserVersionString }, { "autoScreen", EngineVersion() >= 109 }, { "bar", true } }));
         core.ProcessFailed += (s, e) =>
         {
             Program.Log("сбой страницы: " + e.ProcessFailedKind);
@@ -509,6 +636,7 @@ class MainForm : Form
     void OpenLink(string hash)
     {
         if (hash == null || !System.Text.RegularExpressions.Regex.IsMatch(hash, @"^#(add|link)=[A-Za-z0-9_.\-]{20,300}$")) return;
+        if (browserMode) { OpenExternal(BrowserPage(hash)); return; }
         ShowApp();
         if (!pageReady) { pendingOpen = hash; return; }
         Program.Log("ссылка: " + hash.Substring(0, Math.Min(10, hash.Length)) + "…");
@@ -550,20 +678,104 @@ class MainForm : Form
                 bool on = d.ContainsKey("on") && d["on"] is bool && (bool)d["on"];
                 SetThreadExecutionState(on ? ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED : ES_CONTINUOUS);
                 break;
+            case "ctlAsk":    // собеседник просит управлять — вопрос должен быть на виду
+                ShowApp();
+                Flash(true);
+                break;
+            case "ctlOn":     // разрешили: плашка «Остановить» поверх всех окон, а звонилка сворачивается, чтобы не мешать
+                Flash(false);
+                BeginControl(name, true);
+                WindowState = FormWindowState.Minimized;
+                break;
             case "input":     // удалённая помощь: собеседник управляет мышью и клавиатурой
+                if (bar == null) BeginControl(name, true);   // страница прежней версии не предупреждает
                 RemoteInput.Handle(d.ContainsKey("e") ? d["e"] as object[] : null);
                 break;
             case "inputStop":
-                RemoteInput.ReleaseAll();
+                if (controlFromPage) EndControl(false);
+                Flash(false);
+                break;
+            case "screen":    // экран показывают: движок не рисует на нём стрелку мыши, поэтому передаём, где она
+                cursorSent = new Point(-1, -1);
+                cursorTimer.Enabled = d.ContainsKey("on") && d["on"] is bool && (bool)d["on"];
+                break;
+            case "devStop":   // только проверка: нажать «Остановить» на плашке, сохранить её картинку
+                if (!Program.Dev || bar == null) break;
+                using (Bitmap b = new Bitmap(bar.Width, bar.Height))
+                {
+                    bar.DrawToBitmap(b, new Rectangle(Point.Empty, bar.Size));
+                    b.Save(Path.Combine(Program.AppDir, "bar.png"));
+                }
+                EndControl(true);
                 break;
             case "browser":   // связать с браузером: та же страница с сайта, но в браузере по умолчанию
                 string hash = Get(d, "hash");
                 if (!System.Text.RegularExpressions.Regex.IsMatch(hash, @"^#link=[A-Za-z0-9_.\-]{20,300}$")) break;
                 string page = startUrl.Split('#')[0] + hash;
                 Program.Log("открыть в браузере: " + page.Substring(0, Math.Min(40, page.Length)) + "…");
-                if (!Program.Dev) OpenExternal(page);   // при проверке браузер на экране не открываем
+                OpenExternal(page);
                 break;
         }
+    }
+
+    // ---------- удалённая помощь ----------
+
+    void BeginControl(string name, bool fromPage)
+    {
+        if (bar == null)
+        {
+            Program.Log("управление началось" + (fromPage ? "" : " (из браузера)"));
+            controlFromPage = fromPage;
+            RemoteInput.Area = fromPage ? SharedScreen() : Rectangle.Empty;
+            bar = new ControlBar(scale, () => EndControl(true));
+            bar.SetName(name);
+            if (!Program.NoShow) bar.Show();
+            SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED);
+        }
+        else if (!string.IsNullOrEmpty(name)) bar.SetName(name);
+    }
+
+    // byUser — здесь нажали «Остановить»: сразу перестаём нажимать и говорим странице, чтобы узнал и собеседник.
+    void EndControl(bool byUser)
+    {
+        if (bar == null) return;
+        Program.Log("управление закончилось" + (byUser ? " (остановили здесь)" : ""));
+        ControlBar old = bar;
+        bar = null;
+        RemoteInput.ReleaseAll();
+        bool page = controlFromPage;
+        controlFromPage = false;
+        old.Close();
+        old.Dispose();
+        if (!page) { SetThreadExecutionState(ES_CONTINUOUS); if (byUser) helper.Stop(); return; }
+        if (byUser) try { var unused = web.CoreWebView2.ExecuteScriptAsync("window.zvDesk && zvDesk.ctlStop && zvDesk.ctlStop()"); } catch { }
+        if (allowShow) ShowApp();   // звонок продолжается — возвращаем его на экран
+    }
+
+    // Движок показывает монитор DISPLAY1; обычно он и есть основной (или единственный).
+    static Rectangle SharedScreen()
+    {
+        foreach (Screen s in Screen.AllScreens)
+            if (s.DeviceName.TrimEnd('\0').EndsWith("DISPLAY1", StringComparison.OrdinalIgnoreCase))
+                return s.Primary ? Rectangle.Empty : s.Bounds;
+        return Rectangle.Empty;
+    }
+
+    void SendCursor()
+    {
+        Rectangle r = SharedScreen();
+        if (r.IsEmpty) r = Screen.PrimaryScreen.Bounds;
+        Point p = Cursor.Position;
+        if (p == cursorSent && ++cursorSame < 25) return;   // не двигается — повторяем раз в секунду: видео могло открыться позже
+        cursorSent = p;
+        cursorSame = 0;
+        double x = (p.X - r.X) / (double)Math.Max(1, r.Width - 1), y = (p.Y - r.Y) / (double)Math.Max(1, r.Height - 1);
+        try
+        {
+            web.CoreWebView2.PostWebMessageAsJson(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "{{\"t\":\"cur\",\"x\":{0:0.####},\"y\":{1:0.####}}}", x, y));
+        }
+        catch { cursorTimer.Stop(); }
     }
 
     static string Get(Dictionary<string, object> d, string key)
@@ -728,6 +940,8 @@ class MainForm : Form
 
     void ShowApp()
     {
+        if (Program.NoShow) return;
+        if (browserMode) { OpenExternal(BrowserPage(null)); return; }
         allowShow = true;
         Show();
         if (WindowState == FormWindowState.Minimized) ShowWindow(Handle, SW_RESTORE);   // каким было до сворачивания
@@ -741,6 +955,7 @@ class MainForm : Form
         if (Visible) SaveBounds();
         quitting = true;
         tray.Visible = false;
+        helper.Stop();
         RemoteInput.ReleaseAll();
         SetThreadExecutionState(ES_CONTINUOUS);
         Application.Exit();
@@ -753,6 +968,7 @@ class MainForm : Form
 
     static void OpenExternal(string uri)
     {
+        if (Program.Dev) { Program.Log("открыть: " + uri); return; }   // при проверке браузер на экране не открываем
         if (uri == null || !(uri.StartsWith("https://") || uri.StartsWith("http://") || uri.StartsWith("mailto:") || uri.StartsWith("tel:"))) return;
         try { Process.Start(uri); } catch { }
     }

@@ -6,6 +6,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Globalization;
 using System.Runtime.InteropServices;
 
@@ -14,6 +15,7 @@ static class RemoteInput
     public static bool Dry;                                   // проверка: только записывать, не нажимать
     public static Action<string> Log = delegate { };
     public static DateTime LastInput = DateTime.MinValue;
+    public static Rectangle Area = Rectangle.Empty;           // показанный монитор в точках; пусто — основной
 
     static readonly object inputLock = new object();
     static readonly HashSet<int> buttonsDown = new HashSet<int>();
@@ -66,7 +68,7 @@ static class RemoteInput
 
     const uint INPUT_MOUSE = 0, INPUT_KEYBOARD = 1;
     const uint MOVE = 0x0001, LEFTDOWN = 0x0002, LEFTUP = 0x0004, RIGHTDOWN = 0x0008, RIGHTUP = 0x0010,
-               MIDDLEDOWN = 0x0020, MIDDLEUP = 0x0040, WHEEL = 0x0800, ABSOLUTE = 0x8000;
+               MIDDLEDOWN = 0x0020, MIDDLEUP = 0x0040, WHEEL = 0x0800, VIRTUALDESK = 0x4000, ABSOLUTE = 0x8000;
     const uint EXTENDEDKEY = 0x0001, KEYUP = 0x0002, UNICODE = 0x0004;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -91,7 +93,10 @@ static class RemoteInput
         SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)));
     }
 
-    // Показан весь экран — доли переводятся в координаты основного монитора (0…65535).
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+
+    // Показан весь экран — доли переводятся в координаты основного монитора (0…65535), а если показан
+    // другой монитор — в координаты общего рабочего стола.
     static void Mouse(double x, double y, uint flags)
     {
         x = Math.Max(0, Math.Min(1, x));
@@ -101,6 +106,13 @@ static class RemoteInput
         i.u.mi.dx = (int)Math.Round(x * 65535);
         i.u.mi.dy = (int)Math.Round(y * 65535);
         i.u.mi.dwFlags = flags | MOVE | ABSOLUTE;
+        if (!Area.IsEmpty)
+        {
+            double px = Area.X + x * (Area.Width - 1), py = Area.Y + y * (Area.Height - 1);
+            i.u.mi.dx = (int)Math.Round((px - GetSystemMetrics(76)) * 65535 / Math.Max(1, GetSystemMetrics(78) - 1));
+            i.u.mi.dy = (int)Math.Round((py - GetSystemMetrics(77)) * 65535 / Math.Max(1, GetSystemMetrics(79) - 1));
+            i.u.mi.dwFlags |= VIRTUALDESK;
+        }
         Inject(new[] { i }, string.Format(CultureInfo.InvariantCulture, "мышь {0:0.000} {1:0.000}{2}", x, y,
             flags == 0 ? "" : " кнопка " + flags.ToString("X")));
     }
