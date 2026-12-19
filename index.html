@@ -174,6 +174,15 @@
   .m-job { position: absolute; left: 8px; bottom: 8px; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.65); color: #fff; font-size: 12px; font-variant-numeric: tabular-nums; }
   .m-acts { margin: 4px 8px 0; font-size: 12px; }
   .m-acts .btn-inline { color: inherit; }
+  .msg.sticker { padding: 0; background: none; }
+  .msg.sticker img { display: block; width: 168px; height: 168px; }
+  .msg.sticker .msg-time { margin: 0 6px; color: var(--muted); opacity: 1; }
+  .st-panel { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 4px; max-height: min(290px, 45vh); padding: 8px 10px; overflow-y: auto; border-top: 1px solid var(--line); }
+  .st-panel button { padding: 4px; border-radius: 12px; }
+  .st-panel button:hover { background: rgba(255,255,255,.08); }
+  .st-panel img { display: block; width: 100%; aspect-ratio: 1; }
+  .chat-form .attach { margin: 0 -4px; }
+  .chat-form .attach.is-on { color: var(--accent); }
   .attach { flex: none; width: 42px; height: 42px; border-radius: 12px; }
   .attach svg { width: 21px; height: 21px; }
   .bug { opacity: .75; }
@@ -206,7 +215,7 @@
   .btn-sm { width: auto; padding: 8px 12px; font-size: 14px; }
   .muted-s { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
   #nameForm, #inviteBox { margin-bottom: 14px; }
-  #pasteForm { margin-top: 14px; }
+  #inviteMine + .or { margin-top: 16px; }
   .btn-inline { padding: 0; color: var(--text); font-size: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .btn-inline.armed { color: var(--danger); font-weight: 600; }
   .contacts { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
@@ -317,17 +326,20 @@
       <button class="btn btn-primary" type="submit">Сохранить</button>
     </form>
     <div id="inviteBox" hidden>
-      <p class="muted-s">Отправьте эту ссылку человеку. Когда её откроют, вы появитесь друг у друга в контактах. Ссылка одноразовая и действует 12 часов — до <b id="inviteUntil"></b>.</p>
-      <div class="linkbox">
-        <input id="inviteInput" readonly aria-label="Ссылка-приглашение">
-        <button id="inviteCopyBtn" class="btn btn-primary" type="button">Копировать</button>
+      <div id="inviteMine">
+        <p class="muted-s">Отправьте эту ссылку человеку. Когда её откроют, вы появитесь друг у друга в контактах. Ссылка одноразовая и действует 12 часов — до <b id="inviteUntil"></b>.</p>
+        <div class="linkbox">
+          <input id="inviteInput" readonly aria-label="Ссылка-приглашение">
+          <button id="inviteCopyBtn" class="btn btn-primary" type="button">Копировать</button>
+        </div>
       </div>
+      <p class="muted-s or">Или вам прислали приглашение? Вставьте его сюда:</p>
+      <form id="pasteForm" class="join">
+        <input id="pasteInput" placeholder="Ссылка-приглашение" autocomplete="off" aria-label="Ссылка-приглашение от собеседника">
+        <button class="btn btn-ghost" type="submit">Вставить</button>
+      </form>
     </div>
     <ul id="contactList" class="contacts"></ul>
-    <form id="pasteForm" class="join" hidden>
-      <input id="pasteInput" placeholder="Прислали приглашение? Вставьте ссылку" autocomplete="off" aria-label="Ссылка-приглашение от собеседника">
-      <button class="btn btn-ghost" type="submit">Вставить</button>
-    </form>
     <p id="editHint" class="hint" hidden>Новые имена видны только вам. Своё имя собеседники увидят в следующих приглашениях и звонках. Корзина удаляет контакт вместе с перепиской — вернуть его можно только новым приглашением.</p>
     <p id="contactsEmpty" class="hint">Пока пусто. Нажмите «Добавить» и отправьте ссылку — человек появится здесь, и вы сможете писать и звонить друг другу без пересылки ссылок.</p>
     <p id="invitesWaiting" class="hint" hidden><span id="invitesText"></span> <button id="invitesCancel" class="btn-inline" type="button">Отменить</button></p>
@@ -392,6 +404,7 @@
     <div id="chatLog" class="chat-log"></div>
     <form id="chatForm" class="chat-form">
       <button id="chatAttach" class="icon-btn attach" type="button" title="Отправить фото или видео"><i data-i="clip"></i></button>
+      <button id="chatStick" class="icon-btn attach" type="button" title="Стикеры"><i data-i="smile"></i></button>
       <input id="chatInput" autocomplete="off" maxlength="2000" aria-label="Сообщение">
       <button class="btn btn-primary" type="submit" title="Отправить"><i data-i="send"></i></button>
     </form>
@@ -473,6 +486,7 @@
     <div id="convLog" class="chat-log"></div>
     <form id="convForm" class="chat-form">
       <button id="convAttach" class="icon-btn attach" type="button" title="Отправить фото или видео"><i data-i="clip"></i></button>
+      <button id="convStick" class="icon-btn attach" type="button" title="Стикеры"><i data-i="smile"></i></button>
       <input id="convInput" placeholder="Сообщение" autocomplete="off" maxlength="2000" aria-label="Сообщение">
       <button class="btn btn-primary" type="submit" title="Отправить"><i data-i="send"></i></button>
     </form>
@@ -583,7 +597,7 @@
 <script>
 'use strict';
 
-const PAGE_VERSION = 2026121903;   // при каждой выкладке — новое число здесь и в version.txt (см. «обновление страницы»)
+const PAGE_VERSION = 2026121904;   // при каждой выкладке — новое число здесь и в version.txt (см. «обновление страницы»)
 
 // Свой сервер в Петербурге: реле для вызовов и посредник для разговора. С ноября 2026-го российские провайдеры
 // замораживают соединения с зарубежными облаками (AWS, Hetzner и др.) примерно после 16 КБ — а оба общественных реле
@@ -632,6 +646,7 @@ const FOX = {
 };
 
 const ICONS = {
+  smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.500 2.500 4 2.500 4-2.500 4-2.500"/><path d="M9 9h.01M15 9h.01"/>',
   clip: '<path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>',
   bug: '<rect x="8" y="7" width="8" height="13" rx="4"/><path d="M9 7a3 3 0 0 1 6 0"/><path d="M12 11v9M8 13H4M16 13h4M8 17l-3.5 2M16 17l3.5 2M8 9.500L5 7M16 9.500L19 7"/>',
   mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v4M8 23h8"/>',
@@ -1223,7 +1238,7 @@ function onState(d) {
 // Помощник нажимает «Управлять», у собеседника появляется один вопрос — «Разрешить?». После «Разрешить»:
 //  — в программе для Windows сразу и показ экрана, и управление;
 //  — в браузере сначала окно выбора экрана (его показывает сам браузер), а мышь и клавиши передаются программе
-//    «Звонилка» (или прежнему «Помощнику») на том же компьютере через 127.0.0.1.
+//    «Звонилка» на том же компьютере через 127.0.0.1.
 // Только с контактом (собеседник проверен ключом пары), только «Весь экран», остановить — в любой момент.
 
 const HELPER_URL = 'ws://127.0.0.1:47231/';   // тот же номер — в LocalHelper.cs и ZvonilkaHelper.cs
@@ -1530,6 +1545,7 @@ const CHAT_EMPTY = 'Сообщения идут напрямую собесед�
 function updateChatInput() {
   const ok = !!S.chatWith || !!S.dc?.open;   // контакту можно написать и через реле
   $('chatInput').disabled = !ok;
+  $('chatStick').hidden = !S.chatWith;
   $('chatAttach').hidden = !S.chatWith;   // фото и видео — только контакту: у них есть общий ключ
   $('chatInput').placeholder = ok ? 'Сообщение' : 'Чат заработает, когда собеседник подключится';
 }
@@ -1608,7 +1624,7 @@ function onChat(d) {
   const c = S.chatWith;
   if (c) {
     const id = typeof d.id === 'string' && /^[\w-]{1,24}$/.test(d.id) ? d.id : randomId(9);
-    if (addHistory(c, { id, mine: false, text, ts: +d.ts || Date.now() })) onIncoming(c, text);
+    if (addHistory(c, { id, mine: false, text, ts: +d.ts || Date.now(), ...(isSticker(d.st) && { st: d.st }) })) onIncoming(c, text);
     return;
   }
   addMessage(text, false);
@@ -3131,9 +3147,11 @@ const isOnline = c => (Relay.presence.get(c.id) || []).some(p => p && p.on && Da
 // Принятие ссылки ждём ещё неделю после срока: подтверждение могло прийти, пока устройство было выключено.
 const INVITE_TTL = 12 * 3600000, INVITE_GRACE = 7 * 86400000;
 async function createContactInvite() {
+  $('inviteMine').hidden = !Me.name;
+  $('inviteBox').hidden = false;   // вставить чужое приглашение можно и без имени: его спросят дальше
   if (!Me.name) {
     $('nameInput').focus();
-    return toast('Сначала напишите, как к вам будут обращаться контакты');
+    return toast('Чтобы получить свою ссылку, сначала напишите, как к вам будут обращаться', 4000);
   }
   const inv = { secret: randomId(32), created: Date.now(), expires: Date.now() + INVITE_TTL, me: Me.id };
   invites.push(inv);
@@ -3413,6 +3431,7 @@ function mergeHistory(cid, list) {
     if (typeof e.q === 'string') m.q = e.q.slice(0, 200);
     const file = e.file && cleanFile(e.file);
     if (file) m.file = file;
+    if (isSticker(e.st)) m.st = e.st;
     cur.push(splitThumb(m));
     ids.add(m.id);
     added++;
@@ -3579,8 +3598,48 @@ async function onProof(d) {
 
 let convContact = null;
 
-async function sendText(c, text) {
-  const m = { id: randomId(9), text, ts: Date.now() };
+// Стикеры: картинки лежат на сайте (папка stickers), в сообщении едет только имя. Прежние версии покажут текст.
+const STICKERS = { hi: 'Привет!', love: 'Люблю!', hug: 'Обнимаю', haha: 'Ха-ха-ха!', ok: 'Хорошо', thanks: 'Спасибо', morning: 'Доброе утро', night: 'Спокойной ночи', call: 'Перезвоню', run: 'Бегу!', miss: 'Скучаю', hmph: 'Обиделся', what: 'Что?!', tea: 'Чаю?', bday: 'С днём рождения', ny: 'С Новым годом' };
+const isSticker = st => typeof st === 'string' && Object.hasOwn(STICKERS, st);
+const stickerUrl = st => 'stickers/' + st + '.webp';
+function buildSticker(m) {
+  const el = document.createElement('div'), img = document.createElement('img'), time = document.createElement('span');
+  el.className = 'msg sticker ' + (m.mine ? 'mine' : 'theirs');
+  img.alt = STICKERS[m.st];
+  img.src = stickerUrl(m.st);
+  img.onerror = () => el.replaceWith(buildMessage(m.text, m.mine, m.ts));   // сайт недоступен
+  time.className = 'msg-time';
+  time.textContent = timeOf(m.ts) + (m.mine ? (m.status === 'delivered' ? ' ✓✓' : ' ✓') : '');
+  el.append(img, time);
+  return el;
+}
+function toggleStickers(form, btn, who) {
+  const open = form.previousElementSibling;
+  if (open?.classList.contains('st-panel')) { open.remove(); btn.classList.remove('is-on'); return; }
+  if (!who()) return;
+  const box = document.createElement('div');
+  box.className = 'st-panel';
+  for (const [st, name] of Object.entries(STICKERS)) {
+    const b = document.createElement('button'), img = document.createElement('img');
+    b.type = 'button';
+    b.title = img.alt = name;
+    img.src = stickerUrl(st);
+    b.append(img);
+    b.onclick = () => {
+      box.remove();
+      btn.classList.remove('is-on');
+      if (who()) sendText(who(), 'Стикер «' + name + '»', st);
+    };
+    box.append(b);
+  }
+  form.before(box);
+  btn.classList.add('is-on');
+  const log = box.previousElementSibling;
+  log.scrollTop = log.scrollHeight;
+}
+
+async function sendText(c, text, st = '') {
+  const m = { id: randomId(9), text, ts: Date.now(), ...(st && { st }) };
   // Во время звонка с этим контактом — по каналу звонка: быстрее и не зависит от реле.
   if (S.chatWith === c && S.dc?.open) {
     try {
@@ -3601,7 +3660,7 @@ function onContactMessage(c, d, topic) {
 function acceptMessage(c, d) {
   if (typeof d.text !== 'string') return;
   const text = d.text.slice(0, 2000), file = d.file ? cleanFile(d.file) : null;
-  if (!addHistory(c, { id: d.id, mine: false, text, ts: d.ts || Date.now(), ...(file && { file }) })) return;
+  if (!addHistory(c, { id: d.id, mine: false, text, ts: d.ts || Date.now(), ...(file && { file }), ...(isSticker(d.st) && { st: d.st }) })) return;
   if (file) autoLoad(c, { id: d.id, file });
   onIncoming(c, text);
 }
@@ -4346,6 +4405,7 @@ function renderHistory(log, list, emptyText, c) {
   } else {
     log.replaceChildren(...list.map(m => {
       if (m.file) return buildMedia(c, m);
+      if (isSticker(m.st)) return buildSticker(m);
       if (!m.sys) return buildMessage(m.text, m.mine, m.ts, m.mine ? (m.status === 'delivered' ? ' ✓✓' : ' ✓') : '');
       const el = document.createElement('div');
       el.className = 'msg-sys' + (m.call ? ' call' : '') + (CALL_ICON[m.call] === 'callMissed' ? ' missed' : '');
@@ -5134,7 +5194,8 @@ async function pasteInvite() {
     try { text = await navigator.clipboard.readText(); } catch (e) {}
     if (!parseAddLink(text)) {
       $('pasteInput').focus();
-      return toast('Сначала скопируйте ссылку-приглашение: правой кнопкой по ссылке → «Копировать ссылку». Потом снова нажмите «Вставить».', 8000);
+      return toast(onAndroid ? 'Сначала скопируйте приглашение в мессенджере. Потом нажмите на поле и подержите палец → «Вставить».'
+        : 'Сначала скопируйте ссылку-приглашение: правой кнопкой по ссылке → «Копировать ссылку». Потом снова нажмите «Вставить».', 8000);
     }
   }
   const add = parseAddLink(text);
@@ -5144,7 +5205,6 @@ async function pasteInvite() {
 }
 $('pasteForm').onsubmit = e => { e.preventDefault(); pasteInvite(); };
 $('pasteInput').addEventListener('input', () => { if (parseAddLink($('pasteInput').value)) pasteInvite(); });
-$('pasteForm').hidden = !!App;   // в приложение для Android приглашения приходят сами
 // Программа для Windows: скопировали приглашение и открыли программу — она сама предлагает добавить.
 // Каждое приглашение — один раз: отказались — больше не навязываем.
 let clipCheckAt = 0;
@@ -5221,6 +5281,8 @@ $('chatClose').onclick = () => setChatOpen(false);
 $('updGo').onclick = startAppUpdate;
 $('updLater').onclick = () => { $('upd').hidden = true; Store.set('updLater', Date.now() + 12 * 3600000); };
 setTimeout(checkApp, 3000);
+$('chatStick').onclick = () => toggleStickers($('chatForm'), $('chatStick'), () => S.chatWith);
+$('convStick').onclick = () => toggleStickers($('convForm'), $('convStick'), () => convContact);
 $('chatAttach').onclick = () => attach(S.chatWith);
 $('convAttach').onclick = () => attach(convContact);
 $('filePick').onchange = e => { if (pickFor && e.target.files.length) sendFiles(pickFor, e.target.files); };
@@ -5308,6 +5370,7 @@ window.zvDesk = {
     if (S.active) return toast('Сначала завершите звонок, потом откройте ссылку ещё раз', 6000);
     location.hash = hash.slice(1);
   },
+  busy: () => pageBusy(),   // программа обновляется, только когда это никому не помешает
   ctlStop() { stopRemote(true); },   // нажали «Остановить» на плашке программы
 };
 $('convBack').onclick = toHome;

@@ -40,8 +40,8 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Звонилка")]
 [assembly: AssemblyCompany("Mikhail Zhuravlev")]
 [assembly: AssemblyCopyright("Mikhail Zhuravlev")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 static class Program
 {
@@ -51,7 +51,8 @@ static class Program
     public static bool Dev, SiteDown;
     public static string ExtraArgs = "";
     public static bool NoWeb, NoShow;      // только для проверки
-    public const string Version = "1.1";
+    public const string Version = "1.2";
+    public static string PassArgs = "";    // ключи проверки — передаются и обновлённой копии
     public static string StartError;       // почему не запустилось своё окно (уйдёт в журнал)
     public static string AppDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Name); } }
     public static string InstalledExe { get { return Path.Combine(AppDir, "Zvonilka.exe"); } }
@@ -62,14 +63,17 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
-        bool portable = false, tray = false, selftest = false, help = false;
+        bool portable = false, tray = false, selftest = false, help = false, update = false;
         string url = Home, open = null;
         foreach (string a in args)
         {
+            if (Dev && a != "--update" && a != "--tray") PassArgs += " \"" + a + "\"";
             if (a == "--portable") portable = true;
+            else if (a == "--update") update = true;   // нас скачала и запустила прежняя версия
+            else if (a.StartsWith("--upd=") && Dev) AutoUpdate.Base = a.Substring(6);
             else if (a == "--tray") tray = true;
             else if (a == "--selftest") selftest = true;
-            else if (a == "--dev") { Name = "Zvonilka.Dev"; portable = Dev = true; }
+            else if (a == "--dev") { Name = "Zvonilka.Dev"; portable = Dev = true; PassArgs = " --dev"; }
             else if (a == "--site-down" && Dev) SiteDown = true;   // проверка: будто сайт заблокирован
             else if (a == "--dry") RemoteInput.Dry = true;   // удалённая помощь только записывается
             else if (a.StartsWith("--url=")) url = a.Substring(6);
@@ -86,9 +90,9 @@ static class Program
         DpiAware();
         // GitHub принимает только TLS 1.2 и новее, а без этой строки .NET может предложить старый.
         ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
-        if (!portable && !SamePath(Application.ExecutablePath, InstalledExe))
+        if (update || (!portable && !SamePath(Application.ExecutablePath, InstalledExe)))
         {
-            Install(open);
+            Install(open, update, tray);
             return;
         }
         if (!Dev) RegisterLinks();
@@ -101,6 +105,15 @@ static class Program
             if (open != null) try { File.WriteAllText(OpenFile, open); } catch { }
             try { EventWaitHandle.OpenExisting(@"Local\" + Name + ".Show").Set(); } catch { }
             return;
+        }
+        // Обновление скачалось в прошлый раз — ставим до того, как откроется окно.
+        if (SamePath(Application.ExecutablePath, InstalledExe) && AutoUpdate.Ready())
+        {
+            if (open != null) try { File.WriteAllText(OpenFile, open); } catch { }
+            single.ReleaseMutex();
+            single.Close();
+            if (AutoUpdate.Apply(tray && open == null)) return;
+            single = new Mutex(true, @"Local\" + Name + ".Desktop", out first);
         }
         Run(url, tray && open == null, selftest, open);
         GC.KeepAlive(single);
@@ -156,7 +169,8 @@ static class Program
 
     // ---------- установка ----------
 
-    static void Install(string open)
+    // quiet — обновление: без ярлыков и окон, и открыться так же, как было (в трее или с окном).
+    static void Install(string open, bool quiet, bool tray)
     {
         try
         {
@@ -178,6 +192,12 @@ static class Program
             foreach (string name in new[] { "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll" })
                 Extract(name, name);
             Extract("WebView2Loader." + Arch() + ".dll", "WebView2Loader.dll");
+            if (quiet)
+            {
+                Log("обновлено до " + Version);
+                Process.Start(InstalledExe, (tray ? "--tray" : "") + PassArgs);
+                return;
+            }
             Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Звонилка.lnk"));
             Shortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Звонилка.lnk"));
             // Запуск вместе с Windows — по умолчанию; если его выключили в меню значка, не включаем снова.
@@ -188,6 +208,12 @@ static class Program
         }
         catch (Exception e)
         {
+            if (quiet)   // прежняя программа осталась — просто открываем её снова
+            {
+                Log("обновление не встало: " + e.Message);
+                try { Process.Start(InstalledExe, "--tray" + PassArgs); } catch { }
+                return;
+            }
             MessageBox.Show("Не получилось установить Звонилку: " + e.Message, "Звонилка", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
@@ -249,7 +275,7 @@ static class Program
         using (RegistryKey k = Registry.CurrentUser.CreateSubKey(@"Software\" + Name)) k.SetValue(name, value);
     }
 
-    static bool SamePath(string a, string b)
+    public static bool SamePath(string a, string b)
     {
         return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
     }
@@ -343,6 +369,9 @@ class MainForm : Form
     Point cursorSent = new Point(-1, -1);
     int cursorSame;
     LocalHelper helper;
+    bool inCall, updateReady, updateBusy;
+    DateTime updateChecked = DateTime.UtcNow;
+    readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
     Size normalSize;
 
     int Px(double v) { return (int)Math.Round(v * scale); }
@@ -410,6 +439,13 @@ class MainForm : Form
         });
         Signal(@"Local\" + Program.Name + ".Quit", Quit);
 
+        updateTimer.Interval = Program.Dev ? 2000 : 60000;
+        updateTimer.Tick += (s, e) => CheckUpdate();
+        if (Program.SamePath(Application.ExecutablePath, Program.InstalledExe))
+        {
+            updateTimer.Start();
+            updateChecked = DateTime.MinValue;
+        }
         cursorTimer.Interval = 40;
         cursorTimer.Tick += (s, e) => SendCursor();
         List<string> origins = new List<string> { new Uri(Program.Home).GetLeftPart(UriPartial.Authority) };
@@ -676,6 +712,7 @@ class MainForm : Form
                 break;
             case "call":      // во время разговора компьютер не засыпает
                 bool on = d.ContainsKey("on") && d["on"] is bool && (bool)d["on"];
+                inCall = on;
                 SetThreadExecutionState(on ? ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED : ES_CONTINUOUS);
                 break;
             case "ctlAsk":    // собеседник просит управлять — вопрос должен быть на виду
@@ -716,6 +753,33 @@ class MainForm : Form
                 OpenExternal(page);
                 break;
         }
+    }
+
+    // ---------- обновление программы ----------
+    // Проверяем раз в три часа. Ставим, когда окно спрятано или свёрнуто, нет звонка и страница ничем не занята;
+    // если такого момента не было — при следующем запуске (см. Program.Main).
+    async void CheckUpdate()
+    {
+        if (updateBusy || quitting) return;
+        updateBusy = true;
+        try
+        {
+            if (!updateReady && DateTime.UtcNow - updateChecked > TimeSpan.FromHours(3))
+            {
+                updateChecked = DateTime.UtcNow;
+                updateReady = await Task.Run(() => AutoUpdate.Fetch());
+            }
+            if (!updateReady || inCall || bar != null || (Visible && WindowState != FormWindowState.Minimized)) return;
+            if (!browserMode)
+            {
+                if (web.CoreWebView2 == null) return;
+                if (await web.CoreWebView2.ExecuteScriptAsync("!!(window.zvDesk && zvDesk.busy && zvDesk.busy())") == "true") return;
+            }
+            updateReady = false;
+            AutoUpdate.Apply(!Visible);
+        }
+        catch (Exception e) { Program.Log("обновление: " + e.Message); }
+        finally { updateBusy = false; }
     }
 
     // ---------- удалённая помощь ----------

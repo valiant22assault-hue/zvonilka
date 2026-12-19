@@ -7,4 +7,4 @@ MSYS_NO_PATHCONV=1 /c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe /nolo
   /r:System.Web.Extensions.dll /r:System.Net.Http.dll /r:Microsoft.CSharp.dll \
   /resource:Microsoft.Web.WebView2.Core.dll /resource:Microsoft.Web.WebView2.WinForms.dll \
   /resource:WebView2Loader.x64.dll /resource:WebView2Loader.x86.dll /resource:WebView2Loader.arm64.dll \
-  /resource:index.html,page.html ZvonilkaDesktop.cs RemoteInput.cs LocalHelper.cs HelpWindows.cs
+  /resource:index.html,page.html ZvonilkaDesktop.cs RemoteInput.cs LocalHelper.cs HelpWindows.cs AutoUpdate.cs
