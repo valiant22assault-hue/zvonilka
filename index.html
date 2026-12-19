@@ -94,7 +94,6 @@
   #directBtn { margin-top: 10px; }
   .hint { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
   #answerBlock .muted { margin-top: 18px; }
-  .diag-ask { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(58,131,247,.2); color: #d7e6ff; font-size: 16px; font-weight: 600; }
   .diag-reason { margin: 12px 0 0; color: var(--muted); font-size: 14px; }
   .diag { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,.28); color: var(--muted); font-size: 12px; line-height: 1.45; text-align: left; overflow-wrap: anywhere; }
   .diag .in { padding-left: 12px; }
@@ -164,6 +163,33 @@
   .msg.theirs { align-self: flex-start; background: rgba(255,255,255,.1); border-bottom-left-radius: 4px; }
   .msg a { color: inherit; text-decoration: underline; }
   .msg-time { display: block; margin-top: 2px; font-size: 11px; opacity: .65; text-align: right; }
+  .msg.media { padding: 4px 4px 5px; }
+  .msg.media .msg-time { margin: 3px 8px 0; }
+  .m-box { position: relative; display: block; max-width: 100%; padding: 0; overflow: hidden; border-radius: 11px; background: rgba(0,0,0,.3); }
+  .m-box img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .m-box img:not([src]) { visibility: hidden; }
+  .m-mark { position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 20px; transform: translate(-50%, -50%); }
+  .m-mark.txt { width: max-content; max-width: 92%; height: auto; padding: 8px 14px; border-radius: 999px; font-size: 13px; }
+  .m-mark:empty { display: none; }
+  .m-job { position: absolute; left: 8px; bottom: 8px; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.65); color: #fff; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .m-acts { margin: 4px 8px 0; font-size: 12px; }
+  .m-acts .btn-inline { color: inherit; }
+  .attach { flex: none; width: 42px; height: 42px; border-radius: 12px; }
+  .attach svg { width: 21px; height: 21px; }
+  .bug { opacity: .75; }
+  .bug:hover { opacity: 1; }
+  #callBug { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 12px; z-index: 3; width: 36px; height: 36px; color: rgba(255,255,255,.4); }
+  #call.controlling #callBug { display: none; }
+  .drop { outline: 3px dashed var(--accent); outline-offset: -8px; }
+  .over { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); background: #15171c; }
+  .over-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
+  .over-head b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .over ~ #toast, #toast { z-index: 50; }
+  #viewBody { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  #viewBody > * { max-width: 100%; max-height: 100%; object-fit: contain; }
+  #dbgBody { flex: 1; min-height: 0; overflow: auto; padding: 4px 16px 24px; }
+  #dbg pre { margin: 8px 0 16px; overflow-x: auto; color: #c9ced8; font: 12px/1.5 ui-monospace, Consolas, monospace; user-select: text; -webkit-user-select: text; }
+  #dbg summary { padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; font-size: 14px; }
   .chat-form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
   .chat-form input { flex: 1; min-width: 0; padding: 10px 12px; background: rgba(0,0,0,.25); border: 1px solid var(--line); border-radius: 12px; outline: none; }
   .chat-form input:focus { border-color: var(--accent); }
@@ -177,6 +203,7 @@
   .btn-sm { width: auto; padding: 8px 12px; font-size: 14px; }
   .muted-s { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
   #nameForm, #inviteBox { margin-bottom: 14px; }
+  #pasteForm { margin-top: 14px; }
   .btn-inline { padding: 0; color: var(--text); font-size: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .btn-inline.armed { color: var(--danger); font-weight: 600; }
   .contacts { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
@@ -227,9 +254,6 @@
   .msg-sys.call { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0; padding: 4px 12px 4px 10px; border-radius: 999px; background: rgba(255,255,255,.07); }
   .msg-sys.call svg { flex: none; width: 14px; height: 14px; }
   .msg-sys.missed { color: #ff8f92; }
-  .msg-sys.call-box { display: flex; flex-direction: column; align-items: center; margin: 4px 0; }
-  .msg-sys.call-box .msg-sys.call { margin: 0; }
-  .call-q { margin-top: 3px; padding: 0 12px; font-size: 11px; opacity: .8; text-align: center; }
   .ctl.accept, .ctl.accept:hover { background: var(--ok); }
 
   /* входящий звонок */
@@ -297,6 +321,10 @@
       </div>
     </div>
     <ul id="contactList" class="contacts"></ul>
+    <form id="pasteForm" class="join" hidden>
+      <input id="pasteInput" placeholder="Прислали приглашение? Вставьте ссылку" autocomplete="off" aria-label="Ссылка-приглашение от собеседника">
+      <button class="btn btn-ghost" type="submit">Вставить</button>
+    </form>
     <p id="editHint" class="hint" hidden>Новые имена видны только вам. Своё имя собеседники увидят в следующих приглашениях и звонках. Корзина удаляет контакт вместе с перепиской — вернуть его можно только новым приглашением.</p>
     <p id="contactsEmpty" class="hint">Пока пусто. Нажмите «Добавить» и отправьте ссылку — человек появится здесь, и вы сможете писать и звонить друг другу без пересылки ссылок.</p>
     <p id="invitesWaiting" class="hint" hidden><span id="invitesText"></span> <button id="invitesCancel" class="btn-inline" type="button">Отменить</button></p>
@@ -353,12 +381,14 @@
   <svg id="remoteCursor" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M4 2v17l4.6-4.3 2.9 6.6 3-1.3-2.9-6.5H18z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>
   <video id="localVideo" autoplay muted playsinline hidden></video>
   <button id="minBtn" class="ctl" type="button" title="Свернуть: к контактам и переписке, звонок продолжится"><i data-i="back"></i></button>
+  <button id="callBug" class="icon-btn" type="button" title="Журнал для разработчика"><i data-i="bug"></i></button>
   <div id="callInfo" hidden><span id="timer">00:00</span><span id="remoteMuted" title="У собеседника выключен микрофон" hidden><i data-i="micOff"></i></span></div>
   <div id="remoteState" hidden><div class="pill">Камера собеседника выключена</div></div>
   <div id="chat" hidden>
     <div class="chat-head"><b id="chatTitle">Чат</b><button id="chatClose" class="icon-btn" type="button" title="Закрыть"><i data-i="x"></i></button></div>
     <div id="chatLog" class="chat-log"></div>
     <form id="chatForm" class="chat-form">
+      <button id="chatAttach" class="icon-btn attach" type="button" title="Отправить фото или видео"><i data-i="clip"></i></button>
       <input id="chatInput" autocomplete="off" maxlength="2000" aria-label="Сообщение">
       <button class="btn btn-primary" type="submit" title="Отправить"><i data-i="send"></i></button>
     </form>
@@ -368,9 +398,8 @@
       <div id="spinner" class="spinner"></div>
       <p id="statusText" class="status">Подключаемся…</p>
       <div id="diagBlock" hidden>
-        <p class="diag-ask">Просьба сделать снимок экрана и отправить разработчику.</p>
         <p id="diagReason" class="diag-reason"></p>
-        <div id="diag" class="diag"></div>
+        <div id="diag" class="diag" hidden></div>
       </div>
       <div id="shareBlock" hidden>
         <p id="shareText" class="muted">Отправьте собеседнику эту ссылку:</p>
@@ -435,10 +464,12 @@
     <header class="conv-head">
       <button id="convBack" class="icon-btn" type="button" title="К контактам"><i data-i="back"></i></button>
       <div class="c-main"><b id="convName"></b><small id="convStatus"></small></div>
+      <button id="convBug" class="icon-btn bug" type="button" title="Журнал для разработчика"><i data-i="bug"></i></button>
       <button id="convCall" class="ctl accept" type="button" title="Позвонить"><i data-i="phone"></i></button>
     </header>
     <div id="convLog" class="chat-log"></div>
     <form id="convForm" class="chat-form">
+      <button id="convAttach" class="icon-btn attach" type="button" title="Отправить фото или видео"><i data-i="clip"></i></button>
       <input id="convInput" placeholder="Сообщение" autocomplete="off" maxlength="2000" aria-label="Сообщение">
       <button class="btn btn-primary" type="submit" title="Отправить"><i data-i="send"></i></button>
     </form>
@@ -466,6 +497,19 @@
   </div>
 </section>
 
+<input id="filePick" type="file" accept="image/*,video/*" multiple hidden>
+<div id="viewer" class="over" hidden>
+  <div class="over-head"><b></b><button id="viewSave" class="btn btn-ghost btn-sm" type="button">Сохранить</button><button id="viewClose" class="icon-btn" type="button" title="Закрыть"><i data-i="x"></i></button></div>
+  <div id="viewBody"></div>
+</div>
+<div id="dbg" class="over" hidden>
+  <div class="over-head"><b id="dbgTitle">Журнал</b><button id="dbgCopy" class="btn btn-primary btn-sm" type="button">Скопировать всё</button><button id="dbgClose" class="icon-btn" type="button" title="Закрыть"><i data-i="x"></i></button></div>
+  <div id="dbgBody">
+    <pre id="dbgNow"></pre>
+    <p id="dbgNone" class="muted-s">Звонков в журнале пока нет: подробности копятся с этой версии.</p>
+    <div id="dbgCalls"></div>
+  </div>
+</div>
 <div id="ctlAsk" class="ring" hidden>
   <div class="ring-card wide">
     <h2 id="ctlAskTitle"></h2>
@@ -526,7 +570,7 @@
 <script>
 'use strict';
 
-const PAGE_VERSION = 2026121301;   // при каждой выкладке — новое число здесь и в version.txt (см. «обновление страницы»)
+const PAGE_VERSION = 2026121901;   // при каждой выкладке — новое число здесь и в version.txt (см. «обновление страницы»)
 
 // Свой сервер в Петербурге: реле для вызовов и посредник для разговора. С ноября 2026-го российские провайдеры
 // замораживают соединения с зарубежными облаками (AWS, Hetzner и др.) примерно после 16 КБ — а оба общественных реле
@@ -575,6 +619,8 @@ const FOX = {
 };
 
 const ICONS = {
+  clip: '<path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>',
+  bug: '<rect x="8" y="7" width="8" height="13" rx="4"/><path d="M9 7a3 3 0 0 1 6 0"/><path d="M12 11v9M8 13H4M16 13h4M8 17l-3.5 2M16 17l3.5 2M8 9.500L5 7M16 9.500L19 7"/>',
   mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v4M8 23h8"/>',
   micOff: '<path d="M1 1l22 22"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V5a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><path d="M12 19v4M8 23h8"/>',
   cam: '<path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>',
@@ -1437,13 +1483,23 @@ function setupControlInput() {
   }, { passive: false });
   v.addEventListener('contextmenu', e => { if (S.ctlOn) e.preventDefault(); });
   // Клавиатура уходит собеседнику целиком — кроме набора в нашем собственном чате.
+  const held = new Map();   // что сейчас зажато у нас — то же зажато и у собеседника
   const key = down => e => {
     if (!S.ctlOn || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
     e.preventDefault();
+    if (down) held.set(e.code, e.key); else held.delete(e.code);
     ctlSend({ type: 'ctl', e: ['k', down ? 1 : 0, e.code, e.key, (e.ctrlKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.metaKey ? 4 : 0)] });
   };
   addEventListener('keydown', key(true), true);
   addEventListener('keyup', key(false), true);
+  // Ушли в другое окно (Alt+Tab, Win) — отпускание клавиши туда и достанется. Отпускаем у собеседника сами,
+  // иначе у него останется зажатым Alt.
+  const release = () => {
+    if (S.ctlOn) for (const [code, k] of held) ctlSend({ type: 'ctl', e: ['k', 0, code, k, 0] });
+    held.clear();
+  };
+  addEventListener('blur', release);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') release(); });
 }
 function updateRemoteView() {
   const live = S.connected;
@@ -1461,6 +1517,7 @@ const CHAT_EMPTY = 'Сообщения идут напрямую собесед�
 function updateChatInput() {
   const ok = !!S.chatWith || !!S.dc?.open;   // контакту можно написать и через реле
   $('chatInput').disabled = !ok;
+  $('chatAttach').hidden = !S.chatWith;   // фото и видео — только контакту: у них есть общий ключ
   $('chatInput').placeholder = ok ? 'Сообщение' : 'Чат заработает, когда собеседник подключится';
 }
 function updateBadge() {
@@ -1572,7 +1629,7 @@ function renderCallChat() {
   const c = S.chatWith;
   if (!c) return;
   $('chatTitle').textContent = c.name;
-  renderHistory($('chatLog'), loadHistory(c.id), 'Это ваша переписка с контактом: написанное в звонке останется в ней и после звонка.');
+  renderHistory($('chatLog'), loadHistory(c.id), 'Это ваша переписка с контактом: написанное в звонке останется в ней и после звонка.', c);
 }
 
 // ---------- соединение ----------
@@ -2025,6 +2082,7 @@ function watchQuality(call) {
         }
         q.rx = inb.packetsReceived;
       }
+      sampleCall(call, st, inb, rin, pair);
     } catch (e) {}
     if (S.call === call) later('quality', 1000, step);
   };
@@ -2121,24 +2179,30 @@ async function lostCall(call) {
 // Журнал звонков на своём сервере: отчёт о каждом звонке — не соединился, оборвался, не дозвонились, завершён.
 // Разработчик потом разбирает по нему, что случилось. Ни переписки, ни звука там нет: версия, сеть, путь, события.
 const DIAG_URL = `https://${OWN.host}/diag`;
+function callReport(kind, call, { reason = '', rows = null } = {}) {
+  const q = call?.quality || {};
+  const text = parts => parts.filter(x => x !== 'in').map(x => Array.isArray(x) ? x[0] : x).join('');
+  return {
+    kind, v: PAGE_VERSION, at: new Date().toISOString(), me: Me.name || '', peer: S.contact?.name || S.chatWith?.name || '',
+    callId: S.callId || '', role: S.role || '',
+    dev: [App ? 'телефон' : Desk ? ('программа ' + (DeskInfo.v || '')).trim() : 'браузер', osName, netName()].filter(Boolean).join(', '),
+    ua: navigator.userAgent.replace(/Mozilla\/5\.0 |AppleWebKit\/[\d.]+ |\(KHTML, like Gecko\) |Safari\/[\d.]+|Mobile /g, '').trim().slice(0, 140),
+    reason, dur: S.connected && S.startedAt ? Math.round((Date.now() - S.startedAt) / 1000) : 0,
+    q: call ? qualityLine(call) : '',
+    path: (q.path || '') + (q.rttN ? ` · задержка туда-обратно ${Math.round(q.rttSum / q.rttN)} мс, до ${Math.round(q.rttMax)}` : '')
+      + (q.buf ? `, запас ${Math.round(q.buf)} мс` : ''),
+    rows: rows ? rows.map(p => (p[0] === 'in' ? '  ' : '') + text(p)) : null,
+    ev: (call?.events || []).slice(-40).map(e => new Date(e.at).toISOString().slice(11, 19) + 'Z ' + e.text),
+    relays: Relay.links.map(l => hostName(new URL(l.url).hostname) + (l.ready ? ' ✓' : ' ✗') + (l.connects > 1 ? ' переподключений ' + (l.connects - 1) : '')),
+    err: lastError || '',
+    net: q.net || netName(), log: q.log || null, cid: (S.contact || S.chatWith)?.id || '',
+  };
+}
 function reportCall(kind, call, { reason = '', rows = null } = {}) {
   try {
-    const q = call?.quality || {};
-    const text = parts => parts.filter(x => x !== 'in').map(x => Array.isArray(x) ? x[0] : x).join('');
-    const r = {
-      kind, v: PAGE_VERSION, at: new Date().toISOString(), me: Me.name || '', peer: S.contact?.name || S.chatWith?.name || '',
-      callId: S.callId || '', role: S.role || '',
-      dev: [App ? 'телефон' : Desk ? ('программа ' + (DeskInfo.v || '')).trim() : 'браузер', osName, netName()].filter(Boolean).join(', '),
-      ua: navigator.userAgent.replace(/Mozilla\/5\.0 |AppleWebKit\/[\d.]+ |\(KHTML, like Gecko\) |Safari\/[\d.]+|Mobile /g, '').trim().slice(0, 140),
-      reason, dur: S.connected && S.startedAt ? Math.round((Date.now() - S.startedAt) / 1000) : 0,
-      q: call ? qualityLine(call) : '',
-      path: (q.path || '') + (q.rttN ? ` · задержка туда-обратно ${Math.round(q.rttSum / q.rttN)} мс, до ${Math.round(q.rttMax)}` : '')
-        + (q.buf ? `, запас ${Math.round(q.buf)} мс` : ''),
-      rows: rows ? rows.map(p => (p[0] === 'in' ? '  ' : '') + text(p)) : null,
-      ev: (call?.events || []).slice(-40).map(e => new Date(e.at).toISOString().slice(11, 19) + 'Z ' + e.text),
-      relays: Relay.links.map(l => hostName(new URL(l.url).hostname) + (l.ready ? ' ✓' : ' ✗') + (l.connects > 1 ? ' переподключений ' + (l.connects - 1) : '')),
-      err: lastError || '',
-    };
+    const r = callReport(kind, call, { reason, rows });
+    keepLog(r);
+    delete r.cid;
     Store.set('diagQueue', Store.get('diagQueue', []).concat([r]).slice(-30));
     flushDiag();
   } catch (e) { noteError(e); }
@@ -2429,7 +2493,7 @@ function showDiag(rows, reason) {
     }
     return row;
   }));
-  $('diagBlock').hidden = false;
+  $('diagBlock').hidden = !reason;   // сама сводка — в журнале, под значком жука
 }
 
 function onPeerError(err) {
@@ -2789,7 +2853,7 @@ const saveHistory = (id, list) => Store.set('history.' + id, list.slice(-1000));
 function addHistory(c, entry, mirror = true) {
   const list = loadHistory(c.id);
   if (entry.id && list.some(m => m.id === entry.id)) return false;
-  list.push(entry);
+  list.push(splitThumb(entry));
   saveHistory(c.id, list);
   historyChanged(c);
   if (mirror) syncSend('h', { t: 'h', cid: c.id, list: [entry] });   // связанному устройству — та же запись
@@ -3013,6 +3077,7 @@ const Relay = {
     else if (d.t === 'push') { if (d.sub?.endpoint) { c.push = d.sub; saveContacts(); } }
     else if (d.t === 'hello') this.publish(topic, EMPTY, true);
     else if (d.t === 'offer') onOffer(c, d, topic);
+    else if (/^f-/.test(d.t)) onFileSignal(c, d);
     else onCallSignal(c, d);
   },
 };
@@ -3333,7 +3398,9 @@ function mergeHistory(cid, list) {
     if (typeof e.sys === 'string') m.sys = e.sys.slice(0, 200);
     if (typeof e.call === 'string') m.call = e.call;
     if (typeof e.q === 'string') m.q = e.q.slice(0, 200);
-    cur.push(m);
+    const file = e.file && cleanFile(e.file);
+    if (file) m.file = file;
+    cur.push(splitThumb(m));
     ids.add(m.id);
     added++;
   }
@@ -3365,7 +3432,7 @@ function answerWant(d) {
   else if (Date.now() - lastWantAt > 30000) scheduleWant();
   const since = d.since || {};
   for (const c of contacts) {
-    const list = loadHistory(c.id).filter(e => (e.ts || 0) > (since[c.id] || 0)).slice(-300);
+    const list = loadHistory(c.id).filter(e => (e.ts || 0) > (since[c.id] || 0) && e.status !== 'sending' && e.status !== 'failed').slice(-300);
     for (let i = 0; i < list.length; i += 40) syncSend('h', { t: 'h', cid: c.id, list: list.slice(i, i + 40) });
   }
 }
@@ -3516,10 +3583,697 @@ async function sendText(c, text) {
 function onContactMessage(c, d, topic) {
   Relay.publish(topic, EMPTY, true);                 // забрали — убираем с реле
   relaySend(c, 'sig', { t: 'ack', ids: [d.id] });   // «доставлено» для отправителя
-  if (typeof d.text !== 'string') return;
-  const text = d.text.slice(0, 2000);
-  if (addHistory(c, { id: d.id, mine: false, text, ts: d.ts || Date.now() })) onIncoming(c, text);
+  acceptMessage(c, d);
 }
+function acceptMessage(c, d) {
+  if (typeof d.text !== 'string') return;
+  const text = d.text.slice(0, 2000), file = d.file ? cleanFile(d.file) : null;
+  if (!addHistory(c, { id: d.id, mine: false, text, ts: d.ts || Date.now(), ...(file && { file }) })) return;
+  if (file) autoLoad(c, { id: d.id, file });
+  onIncoming(c, text);
+}
+// ---------- фото и видео в переписке ----------
+// Файл сжимается на устройстве и уходит собеседнику напрямую (канал между устройствами), а если напрямую нельзя —
+// через свой сервер: кусками по 512 КБ, зашифрованными ключом, который едет в самом сообщении. Сервер видит только
+// шифр и хранит его до 30 дней. Сами файлы лежат на устройстве в IndexedDB, в истории — только описание.
+
+const FILES_URL = `https://${OWN.host}/files/`;
+const FILE_MAX = 300 * 1048576, FILE_PART = 524288;
+const CALL_RATE = 400 * 1024;   // во время разговора — не быстрее, байт в секунду: иначе файл заглушит голос
+const IMG_TYPES = /^image\/(jpeg|png|webp|gif|avif|bmp|heic|heif)$/, VID_TYPES = /^video\/(mp4|webm|quicktime|3gpp|x-matroska)$/;
+const EXT_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', bmp: 'image/bmp', heic: 'image/heic', heif: 'image/heif',
+                    mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', '3gp': 'video/3gpp', mkv: 'video/x-matroska' };
+const isVideo = f => VID_TYPES.test(f.ty);
+const sizeText = n => n >= 1048576 ? (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace('.', ',') + ' МБ' : Math.max(1, Math.round(n / 1024)) + ' КБ';
+const pause = ms => new Promise(r => setTimeout(r, ms));
+
+const Media = {
+  db: null, urls: new Map(),
+  open() {
+    return this.db = this.db || new Promise((ok, no) => {
+      const r = indexedDB.open('zvonilka-media', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('files');
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => { this.db = null; no(r.error); };
+    });
+  },
+  async run(mode, fn) {
+    const db = await this.open();
+    return new Promise((ok, no) => {
+      const tx = db.transaction('files', mode), r = fn(tx.objectStore('files'));
+      tx.oncomplete = () => ok(r?.result);
+      tx.onerror = tx.onabort = () => no(tx.error || new Error('хранилище'));
+    });
+  },
+  put(id, v) { return this.run('readwrite', s => s.put(v, id)); },
+  get(id) { return this.run('readonly', s => s.get(id)); },
+  del(id) {
+    const u = this.urls.get(id);
+    if (u) { URL.revokeObjectURL(u); this.urls.delete(id); }
+    return this.run('readwrite', s => { s.delete(id); s.delete('th:' + id); }).catch(() => {});
+  },
+  async url(id) {
+    if (!this.urls.has(id)) {
+      const b = await this.get(id);
+      if (!(b instanceof Blob)) return '';
+      if (!this.urls.has(id)) this.urls.set(id, URL.createObjectURL(b));
+    }
+    return this.urls.get(id);
+  },
+};
+
+// Описание файла из чужого сообщения: берём только то, что понимаем.
+function cleanFile(f) {
+  if (!f || typeof f !== 'object' || !(IMG_TYPES.test(f.ty) || VID_TYPES.test(f.ty)) || !(f.s > 0 && f.s <= FILE_MAX)) return null;
+  const num = (v, max) => +v > 0 && +v <= max ? Math.round(+v) : 0;
+  const o = { n: String(f.n || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 80), ty: f.ty, s: +f.s, w: num(f.w, 20000), h: num(f.h, 20000), d: num(f.d, 360000) };
+  if (typeof f.th === 'string' && f.th.length < 60000 && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(f.th)) o.th = f.th;
+  if (/^[A-Za-z0-9_-]{22}$/.test(f.srv) && /^[A-Za-z0-9_-]{43}$/.test(f.key)) { o.srv = f.srv; o.key = f.key; }
+  return o;
+}
+// Картинка-заставка в историю не идёт (место там маленькое) — лежит рядом с файлом.
+function splitThumb(entry) {
+  if (!entry.file?.th) return entry;
+  const { th, ...file } = entry.file;
+  Media.put('th:' + entry.id, th).catch(() => {});
+  return { ...entry, file };
+}
+function patchEntry(c, id, fn) {
+  const list = loadHistory(c.id), m = list.find(x => x.id === id);
+  if (!m) return null;
+  fn(m);
+  saveHistory(c.id, list);
+  historyChanged(c);
+  return m;
+}
+function removeEntry(c, id) {
+  saveHistory(c.id, loadHistory(c.id).filter(m => m.id !== id));
+  Media.del(id);
+  historyChanged(c);
+}
+
+// Что сейчас сжимается, отправляется и загружается: id сообщения → { text, pct, stop }.
+const jobs = new Map(), recv = new Map();
+function setJob(id, text, pct = -1) {
+  const j = jobs.get(id) || {};
+  Object.assign(j, { text, pct });
+  jobs.set(id, j);
+  document.querySelectorAll('[data-mid="' + id + '"] .m-job').forEach(el => { el.hidden = false; el.textContent = jobText(j); });
+  return j;
+}
+const jobText = j => j.text + (j.pct >= 0 ? ' ' + Math.min(99, Math.floor(j.pct * 100)) + '%' : '…');
+const stopped = id => { if (jobs.get(id)?.stop) throw new Error('отменено'); };
+
+// ----- сжатие -----
+// Фото: длинная сторона до 3200 точек, JPEG 88% — на глаз не отличить. Заодно пропадают координаты съёмки.
+// Не стало заметно меньше — отправляем как есть.
+function canvasBlob(cv, type, q) { return new Promise(r => cv.toBlob(r, type, q)); }
+function drawTo(src, w, h, max) {
+  const k = Math.min(1, max / Math.max(w, h)), cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(w * k));
+  cv.height = Math.max(1, Math.round(h * k));
+  const x = cv.getContext('2d');
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(src, 0, 0, cv.width, cv.height);
+  return cv;
+}
+async function squeezeImage(file, ty) {
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { return { blob: file, ty, note: 'не прочитать, как есть' }; }
+  const { width: w, height: h } = bmp, o = { blob: file, ty, w, h, th: drawTo(bmp, w, h, 160).toDataURL('image/webp', 0.5) };
+  if (ty !== 'image/gif' && !(file.size < 1200000 && /^image\/(jpeg|png|webp)$/.test(ty))) {
+    const cv = drawTo(bmp, w, h, 3200), to = ty === 'image/png' || ty === 'image/webp' ? 'image/webp' : 'image/jpeg';
+    const b = await canvasBlob(cv, to, to === 'image/webp' ? 0.92 : 0.88);
+    if (b && b.type === to && (b.size < file.size * 0.85 || !/^image\/(jpeg|png|webp)$/.test(ty))) Object.assign(o, { blob: b, ty: to, w: cv.width, h: cv.height });
+  }
+  bmp.close();
+  return o;
+}
+// Видео: до 1920 точек по длинной стороне, H.264 (его показывают все), около 6 Мбит/с для Full HD.
+// Если оно и так такое — не трогаем. Библиотека (media.js, 0,8 МБ) загружается только здесь.
+async function squeezeVideo(file, id) {
+  let input;
+  try {
+    const M = await import('./media.js');
+    input = new M.Input({ source: new M.BlobSource(file), formats: M.ALL_FORMATS });
+    const v = await input.getPrimaryVideoTrack();
+    if (!v) return { blob: file, note: 'нет видеодорожки' };
+    const [w, h, codec, dur] = [await v.getDisplayWidth(), await v.getDisplayHeight(), await v.getCodec(), await input.computeDuration()];
+    const st = await v.computePacketStats(120), fps = Math.min(60, Math.max(24, st.averagePacketRate || 30));
+    const k = Math.min(1, 1920 / Math.max(w, h)), W = Math.round(w * k / 2) * 2, H = Math.round(h * k / 2) * 2;
+    const rate = Math.round(Math.max(800000, W * H * 3 * Math.sqrt(fps / 30)));
+    const now = file.size * 8 / Math.max(0.1, dur), info = `${w}×${h} ${codec || '?'} ${(now / 1e6).toFixed(1)} Мбит/с ${Math.round(fps)} к/с`;
+    if (codec === 'avc' && k === 1 && now < rate * 1.3) return { blob: file, note: info + ', сжимать нечего' };
+    if (dur * (rate + 160000) / 8 > FILE_MAX) return { blob: file, note: info + ', слишком длинное' };
+    const output = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() });
+    const conv = await M.Conversion.init({ input, output, showWarnings: false, tags: {},
+      video: { width: W, height: H, fit: 'fill', codec: 'avc', bitrate: rate, forceTranscode: true } });
+    if (!conv.isValid || conv.discardedTracks.some(t => t.track.type === 'audio' || t.track.type === 'video')) return { blob: file, note: info + ', это устройство не умеет его пересжать' };
+    let last = Date.now(), dead = false;
+    conv.onProgress = p => { last = Date.now(); setJob(id, 'Сжимаем', p); };
+    const watch = setInterval(() => { if (jobs.get(id)?.stop || Date.now() - last > 30000) { dead = true; conv.cancel().catch(() => {}); } }, 500);
+    try { await conv.execute(); } finally { clearInterval(watch); }
+    if (dead) throw new Error('сжатие остановилось');
+    const b = new Blob([output.target.buffer], { type: 'video/mp4' });
+    if (b.size > file.size * 0.9 && codec === 'avc') return { blob: file, note: info + ', меньше не стало' };
+    return { blob: b, ty: 'video/mp4', note: `${info} → ${W}×${H} H.264` };
+  } catch (e) {
+    stopped(id);
+    return { blob: file, note: 'без сжатия: ' + String(e?.message || e).slice(0, 80) };
+  } finally { try { input?.dispose(); } catch (e) {} }
+}
+// Размеры, длительность и кадр-заставка — тем же проигрывателем, которым видео потом покажут.
+function videoInfo(blob) {
+  return new Promise(done => {
+    const v = document.createElement('video'), url = URL.createObjectURL(blob), o = {};
+    let over = false;
+    const end = () => {
+      if (over) return;
+      over = true;
+      clearTimeout(t);
+      done(o);
+      v.removeAttribute('src');
+      v.load();
+      URL.revokeObjectURL(url);
+    };
+    const t = setTimeout(end, 8000);
+    v.muted = true; v.playsInline = true; v.preload = 'auto';
+    v.onloadeddata = () => {
+      Object.assign(o, { w: v.videoWidth, h: v.videoHeight, d: isFinite(v.duration) ? Math.round(v.duration) : 0 });
+      v.currentTime = Math.min(0.5, (v.duration || 1) / 3);
+    };
+    v.onseeked = () => { try { if (o.w) o.th = drawTo(v, o.w, o.h, 320).toDataURL('image/webp', 0.5); } catch (e) {} end(); };
+    v.onerror = end;
+    v.src = url;
+  });
+}
+
+// ----- отправка -----
+let sendQueue = Promise.resolve(), pickFor = null;
+const canAttach = () => !App || !!App.saveBegin;   // прежнее приложение для Android не умеет открывать выбор файлов
+function attach(c) {
+  if (!c) return;
+  if (!canAttach()) return toast('Чтобы отправлять фото и видео, обновите приложение: нужен новый файл zvonilka.apk. Получать можно и так.', 7000);
+  pickFor = c;
+  $('filePick').value = '';
+  $('filePick').click();
+}
+function sendFiles(c, files) {
+  let bad = 0;
+  for (const file of [...files].slice(0, 20)) {
+    const ty = IMG_TYPES.test(file.type) || VID_TYPES.test(file.type) ? file.type : EXT_TYPES[(file.name || '').split('.').pop().toLowerCase()];
+    if (!ty || !file.size) { bad++; continue; }
+    const id = randomId(9), vid = VID_TYPES.test(ty);
+    setJob(id, 'В очереди');
+    addHistory(c, { id, mine: true, text: vid ? '🎬 Видео' : '📷 Фото', ts: Date.now(), status: 'sending', file: { n: (file.name || '').slice(0, 80), ty, s: file.size } }, false);
+    sendQueue = sendQueue.then(() => sendOne(c, id, file, ty)).catch(noteError);
+  }
+  if (bad) toast('Отправлять можно только фото и видео.', 4000);
+}
+async function sendOne(c, id, file, ty) {
+  const t0 = Date.now();
+  try {
+    stopped(id);
+    setJob(id, 'Сжимаем');
+    let o;
+    if (VID_TYPES.test(ty)) {
+      o = await squeezeVideo(file, id);
+      Object.assign(o, await videoInfo(o.blob));
+    } else o = await squeezeImage(file, ty);
+    stopped(id);
+    devNote(`${ty} ${sizeText(file.size)} → ${sizeText(o.blob.size)} за ${spoken(Date.now() - t0)}${o.note ? ' (' + o.note + ')' : ''}`);
+    if (o.blob.size > FILE_MAX) {
+      jobs.delete(id);
+      removeEntry(c, id);
+      return toast('Файл слишком большой: больше ' + sizeText(FILE_MAX) + '. Отправьте видео покороче.', 7000);
+    }
+    const blob = new Blob([o.blob], { type: o.ty || ty });   // своя копия: исходный файл могут удалить
+    await Media.put(id, blob);
+    if (o.th) await Media.put('th:' + id, o.th);
+    patchEntry(c, id, m => { Object.assign(m.file, { ty: o.ty || ty, s: blob.size, w: o.w || 0, h: o.h || 0, d: o.d || 0 }); });
+  } catch (e) { return sendFailed(c, id, e); }
+  await deliver(c, id);
+}
+async function deliver(c, id) {
+  const t0 = Date.now();
+  try {
+    setJob(id, 'Отправляем');
+    const blob = await Media.get(id), m = loadHistory(c.id).find(x => x.id === id);
+    if (!m) return jobs.delete(id);
+    if (!(blob instanceof Blob)) throw new Error('файла нет на устройстве');
+    const th = await Media.get('th:' + id).catch(() => ''), msg = { id, text: m.text, ts: m.ts, file: { ...m.file, ...(th && { th }) } };
+    let how = 'напрямую', status = 'delivered';
+    if (!await sendDirect(c, id, msg, blob)) {
+      stopped(id);
+      Object.assign(msg.file, await uploadFile(id, blob));
+      stopped(id);
+      await relaySend(c, 'm/' + id, { t: 'msg', ...msg }, true);
+      if (!isOnline(c)) Push.notify(c, 'msg');
+      how = 'через «' + OWN.name + '»';
+      status = 'sent';
+    }
+    jobs.delete(id);
+    const { th: _, ...file } = msg.file;
+    const done = patchEntry(c, id, x => { if (x.status !== 'delivered') x.status = status; x.file = file; });
+    if (done) syncSend('h', { t: 'h', cid: c.id, list: [done] });
+    devNote(`отправлено ${how}: ${sizeText(blob.size)} за ${spoken(Date.now() - t0)}`);
+  } catch (e) { sendFailed(c, id, e); }
+}
+function sendFailed(c, id, e) {
+  const stop = jobs.get(id)?.stop;
+  jobs.delete(id);
+  if (stop) return removeEntry(c, id);
+  devNote('не отправлено: ' + (e?.message || e));
+  patchEntry(c, id, m => { m.status = 'failed'; });
+  toast('Файл не отправился. Нажмите «Повторить» под ним.', 5000);
+}
+
+// Через сервер. Каждый кусок — AES-GCM, номер куска — в nonce: переставить или подменить куски нельзя.
+const partIv = i => { const iv = new Uint8Array(12); new DataView(iv.buffer).setUint32(8, i); return iv; };
+async function uploadFile(id, blob) {
+  const raw = crypto.getRandomValues(new Uint8Array(32)), key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
+  const srv = randomId(16), parts = Math.ceil(blob.size / FILE_PART);
+  let next = 0, done = 0;
+  const worker = async () => {
+    while (next < parts) {
+      const i = next++, t = Date.now();
+      const body = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: partIv(i) }, key, await blob.slice(i * FILE_PART, (i + 1) * FILE_PART).arrayBuffer());
+      await tryHttp(id, () => fetch(FILES_URL + srv + '/' + i, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body, signal: limitTime(60000) }));
+      setJob(id, 'Отправляем', ++done / parts);
+      if (S.connected) await pause(FILE_PART / CALL_RATE * 1000 - (Date.now() - t));
+    }
+  };
+  await Promise.all(Array.from({ length: S.connected ? 1 : 3 }, worker));
+  return { srv, key: b64uEncode(raw) };
+}
+function limitTime(ms) { const a = new AbortController(); setTimeout(() => a.abort(), ms); return a.signal; }
+async function tryHttp(id, go) {
+  for (let n = 0; ; n++) {
+    stopped(id);
+    let r = null, err;
+    try { r = await go(); } catch (e) { err = e; }
+    if (r?.ok) return r;
+    if ((r && r.status !== 429 && r.status < 500) || r?.status === 507 || n >= 6)
+      throw new Error(r?.status === 404 ? 'файла на сервере уже нет' : r?.status === 507 ? 'на сервере кончилось место' : 'сервер: ' + (r?.status || err?.name || 'нет связи'));
+    await pause(Math.min(8000, 700 * 2 ** n));
+  }
+}
+// Файл из сообщения: фото — сразу, видео — сразу только небольшое и не через мобильный интернет.
+const tried = new Set();
+async function download(c, m) {
+  const id = m.id, f = m.file;
+  if (!f.srv || jobs.has(id)) return;
+  tried.add(id);
+  const t0 = Date.now();
+  setJob(id, 'Загружаем');
+  historyChanged(c);
+  try {
+    const key = await crypto.subtle.importKey('raw', b64uDecode(f.key), 'AES-GCM', false, ['decrypt']);
+    const parts = Math.ceil(f.s / FILE_PART), out = new Array(parts);
+    let next = 0, done = 0;
+    const worker = async () => {
+      while (next < parts) {
+        const i = next++, t = Date.now();
+        for (let n = 0; ; n++) {
+          const r = await tryHttp(id, () => fetch(FILES_URL + f.srv + '/' + i, { signal: limitTime(60000) }));
+          try { out[i] = new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: partIv(i) }, key, await r.arrayBuffer())]); break; }
+          catch (e) { if (n >= 2) throw new Error('кусок повреждён'); }
+        }
+        setJob(id, 'Загружаем', ++done / parts);
+        if (S.connected) await pause(FILE_PART / CALL_RATE * 1000 - (Date.now() - t));
+      }
+    };
+    await Promise.all(Array.from({ length: S.connected ? 1 : 3 }, worker));
+    const blob = new Blob(out, { type: f.ty });
+    if (blob.size !== f.s) throw new Error('размер не совпал');
+    await Media.put(id, blob);
+    devNote(`получено через «${OWN.name}»: ${sizeText(f.s)} за ${spoken(Date.now() - t0)}`);
+  } catch (e) {
+    devNote('не загружено: ' + (e?.message || e));
+    if (/уже нет/.test(e?.message)) patchEntry(c, id, x => { x.file.lost = 1; });
+  }
+  jobs.delete(id);
+  historyChanged(c);
+}
+const onMobileNet = () => navigator.connection?.type === 'cellular';
+function autoLoad(c, m) {
+  if (!m.file?.srv || m.file.lost || tried.has(m.id)) return;
+  if (!isVideo(m.file) || (m.file.s < 26214400 && !onMobileNet() && !S.connected)) download(c, m);
+}
+
+// ----- напрямую -----
+// Отдельное соединение между устройствами, без посредников (только STUN). Договариваемся через реле. Собеседник
+// отвечает, только если звонилка у него на экране: иначе сообщение должно прийти обычным путём, с уведомлением.
+// Связанным устройствам (браузер и программа) напрямую не отправляем — файл нужен на обоих.
+const noDirect = new Map(), fileLinks = new Map(), seenOffers = new Set();
+function filePc() { return new RTCPeerConnection({ iceServers: CONFIG.iceServers.slice(0, 1) }); }
+function gathered(pc) {
+  return new Promise(r => {
+    if (pc.iceGatheringState === 'complete') return r();
+    pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && r());
+    setTimeout(r, 1200);
+  });
+}
+async function sendDirect(c, id, msg, blob) {
+  if (Me.sync || !isOnline(c) || Date.now() < (noDirect.get(c.id) || 0)) return false;
+  const k = randomId(9), pc = filePc();
+  let timer = 0;
+  try {
+    const dc = pc.createDataChannel('file');
+    dc.binaryType = 'arraybuffer';
+    const open = new Promise((ok, no) => {
+      dc.onopen = ok;
+      fileLinks.set(k, { c, pc, no: () => no(new Error('собеседник просит через сервер')) });
+      timer = setTimeout(() => no(new Error(pc.remoteDescription ? 'прямого пути нет' : 'собеседник не ответил')), 6000);
+    });
+    open.catch(() => {});
+    const got = new Promise((ok, no) => {
+      dc.onmessage = e => e.data === 'ok' && ok();
+      dc.onclose = dc.onerror = () => no(new Error('связь оборвалась'));
+    });
+    got.catch(() => {});
+    await pc.setLocalDescription(await pc.createOffer());
+    await gathered(pc);
+    await relaySend(c, 'sig', { t: 'f-offer', k, sdp: pc.localDescription.sdp });
+    await open;
+    clearTimeout(timer);
+    dc.send(JSON.stringify(msg));
+    const t0 = Date.now(), step = 65536;
+    let sent = 0;
+    for (let o = 0; o < blob.size; o += 1048576) {
+      const buf = await blob.slice(o, o + 1048576).arrayBuffer();
+      for (let i = 0; i < buf.byteLength; i += step) {
+        stopped(id);
+        if (dc.readyState !== 'open') throw new Error('связь оборвалась');
+        dc.send(buf.slice(i, i + step));
+        sent += Math.min(step, buf.byteLength - i);
+        for (let moved = Date.now(), was = dc.bufferedAmount; dc.bufferedAmount > (S.connected ? 131072 : 1048576);) {
+          await pause(10);
+          stopped(id);
+          if (dc.bufferedAmount < was) { was = dc.bufferedAmount; moved = Date.now(); }
+          if (Date.now() - moved > 12000 || dc.readyState !== 'open') throw new Error('передача встала');
+        }
+        if (S.connected) await pause(sent / CALL_RATE * 1000 - (Date.now() - t0));
+      }
+      setJob(id, 'Отправляем', sent / blob.size);
+    }
+    await Promise.race([got, pause(30000).then(() => { throw new Error('нет подтверждения'); })]);
+    return true;
+  } catch (e) {
+    if (!jobs.get(id)?.stop) {
+      devNote('напрямую не вышло: ' + e.message);
+      if (/не ответил|прямого пути/.test(e.message)) noDirect.set(c.id, Date.now() + 120000);
+    }
+    return false;
+  } finally {
+    clearTimeout(timer);
+    fileLinks.delete(k);
+    pc.close();
+  }
+}
+async function onFileSignal(c, d) {
+  const link = fileLinks.get(d.k);
+  if (d.t === 'f-no') return link?.c === c && link.no();
+  if (d.t === 'f-answer') {
+    if (link?.c !== c || link.answered) return;
+    link.answered = true;
+    try { await link.pc.setRemoteDescription({ type: 'answer', sdp: d.sdp }); } catch (e) {}
+    return;
+  }
+  if (d.t !== 'f-offer' || typeof d.k !== 'string' || seenOffers.has(d.k)) return;   // одно и то же приходит через каждое реле
+  seenOffers.add(d.k);
+  if (Me.sync || document.visibilityState !== 'visible' || recv.size > 3) return relaySend(c, 'sig', { t: 'f-no', k: d.k });
+  const pc = filePc();
+  let idle = 0;
+  const drop = () => { clearTimeout(idle); if (recv.delete(d.k)) historyChanged(c); setTimeout(() => pc.close(), 1500); };
+  idle = setTimeout(drop, 15000);
+  pc.ondatachannel = e => {
+    const dc = e.channel, t0 = Date.now();
+    dc.binaryType = 'arraybuffer';
+    let msg = null, n = 0, part = [], size = 0, over = false;
+    const blobs = [];
+    dc.onclose = () => drop();
+    dc.onmessage = async ev => {
+      if (over) return;
+      clearTimeout(idle);
+      idle = setTimeout(drop, 20000);
+      if (!msg) {
+        try { msg = JSON.parse(ev.data); msg.file = cleanFile(msg.file); } catch (x) { msg = null; }
+        if (!msg?.file || !/^[\w-]{1,24}$/.test(msg.id)) { over = true; return drop(); }
+        recv.set(d.k, { c, text: isVideo(msg.file) ? 'Принимаем видео' : 'Принимаем фото', pct: 0 });
+        return historyChanged(c);
+      }
+      if (!(ev.data instanceof ArrayBuffer)) return;
+      n += ev.data.byteLength;
+      if (n > msg.file.s) { over = true; return drop(); }
+      part.push(ev.data);
+      size += ev.data.byteLength;
+      if (size > 8388608 || n === msg.file.s) { blobs.push(new Blob(part)); part = []; size = 0; }
+      const r = recv.get(d.k);
+      if (r) { r.pct = n / msg.file.s; document.querySelectorAll('[data-recv="' + d.k + '"]').forEach(el => { el.textContent = jobText(r); }); }
+      if (n < msg.file.s) return;
+      over = true;
+      try { await Media.put(msg.id, new Blob(blobs, { type: msg.file.ty })); } catch (x) { devNote('не сохранить: ' + x?.message); return drop(); }
+      devNote(`получено напрямую: ${sizeText(n)} за ${spoken(Date.now() - t0)}`);
+      recv.delete(d.k);
+      delete msg.file.srv;
+      if (contacts.includes(c)) acceptMessage(c, msg);
+      try { dc.send('ok'); } catch (x) {}
+      historyChanged(c);
+      setTimeout(drop, 3000);
+    };
+  };
+  try {
+    await pc.setRemoteDescription({ type: 'offer', sdp: d.sdp });
+    await pc.setLocalDescription(await pc.createAnswer());
+    await gathered(pc);
+    await relaySend(c, 'sig', { t: 'f-answer', k: d.k, sdp: pc.localDescription.sdp });
+  } catch (e) { drop(); }
+}
+
+// ----- показ -----
+const clock = s => Math.floor(s / 60) + ':' + String(Math.round(s) % 60).padStart(2, '0');
+function buildMedia(c, m) {
+  const f = m.file, vid = isVideo(f), el = document.createElement('div'), box = document.createElement('button');
+  el.className = 'msg media ' + (m.mine ? 'mine' : 'theirs');
+  el.dataset.mid = m.id;
+  box.type = 'button';
+  box.className = 'm-box';
+  const k = f.w && f.h ? Math.min(1.8, Math.max(0.55, f.w / f.h)) : 1.4;
+  box.style.aspectRatio = k;
+  box.style.width = Math.round(Math.min(280, 340 * k)) + 'px';
+  const img = document.createElement('img'), mark = document.createElement('span'), job = document.createElement('span');
+  img.alt = vid ? 'Видео' : 'Фото';
+  img.decoding = 'async';
+  mark.className = 'm-mark';
+  job.className = 'm-job';
+  const j = jobs.get(m.id);
+  job.hidden = !j;
+  if (j) job.textContent = jobText(j);
+  box.append(img, mark, job);
+  const time = document.createElement('span');
+  time.className = 'msg-time';
+  time.textContent = (vid ? (f.d ? clock(f.d) + ' · ' : '') + sizeText(f.s) + ' · ' : '') + timeOf(m.ts) + (m.mine ? { delivered: ' ✓✓', sent: ' ✓' }[m.status] || '' : '');
+  el.append(box, time);
+  const words = t => { mark.textContent = t; mark.classList.add('txt'); };
+  const known = !vid && Media.urls.get(m.id);
+  if (known) img.src = known;
+  else {
+    Media.get('th:' + m.id).then(th => { if (th && !img.src) img.src = th; }).catch(() => {});
+    Media.get(m.id).then(async b => {
+      if (b instanceof Blob) {
+        if (vid) mark.textContent = '▶';
+        else img.src = await Media.url(m.id);
+      } else if (!jobs.has(m.id)) {
+        words(f.lost ? 'Файла больше нет' : f.srv ? '⤓ ' + sizeText(f.s) : m.mine && m.status !== 'delivered' ? '' : 'Файл на другом устройстве');
+        autoLoad(c, m);
+      }
+    }).catch(() => {});
+  }
+  img.onerror = () => { img.hidden = true; words('Открыть ' + sizeText(f.s)); };   // этот вид файла здесь не показать (HEIC)
+  box.onclick = async () => {
+    if (jobs.has(m.id)) return;
+    if (await Media.url(m.id).catch(() => '')) return openViewer(m);
+    if (f.srv && !f.lost) download(c, m);
+  };
+  if (m.mine && (m.status === 'sending' || m.status === 'failed')) el.append(mediaActions(c, m, j));
+  return el;
+}
+function mediaActions(c, m, job) {
+  const row = document.createElement('div');
+  row.className = 'm-acts';
+  const btn = (text, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn-inline';
+    b.textContent = text;
+    b.onclick = fn;
+    return b;
+  };
+  if (job) {
+    row.append(btn('Отменить', () => { const x = jobs.get(m.id); if (x) { x.stop = true; setJob(m.id, 'Отменяем'); } }));
+    return row;
+  }
+  const again = document.createElement('span');
+  row.append('Не отправлено. ', again, btn('Удалить', () => removeEntry(c, m.id)));
+  // Звонилку закрыли до того, как файл сжался, — тогда повторять нечего.
+  Media.get(m.id).then(b => {
+    if (b instanceof Blob) again.append(btn('Повторить', () => {
+      if (jobs.has(m.id)) return;
+      setJob(m.id, 'В очереди');
+      patchEntry(c, m.id, x => { x.status = 'sending'; });
+      sendQueue = sendQueue.then(() => deliver(c, m.id)).catch(noteError);
+    }), ' ');
+  }).catch(() => {});
+  return row;
+}
+function buildReceiving(c) {
+  return [...recv].filter(([, r]) => r.c === c).map(([k, r]) => {
+    const el = document.createElement('div');
+    el.className = 'msg-sys';
+    el.dataset.recv = k;
+    el.textContent = jobText(r);
+    return el;
+  });
+}
+let viewing = null;
+async function openViewer(m) {
+  const url = await Media.url(m.id);
+  if (!url) return;
+  viewing = m;
+  const v = document.createElement(isVideo(m.file) ? 'video' : 'img');
+  if (isVideo(m.file)) { v.controls = true; v.playsInline = true; v.autoplay = true; }
+  v.src = url;
+  $('viewBody').replaceChildren(v);
+  $('viewer').hidden = false;
+}
+function closeViewer() {
+  viewing = null;
+  $('viewer').hidden = true;
+  $('viewBody').replaceChildren();
+}
+function fileName(m) {
+  const f = m.file, ext = { 'image/jpeg': 'jpg', 'video/quicktime': 'mov', 'video/3gpp': '3gp', 'video/x-matroska': 'mkv' }[f.ty] || f.ty.split('/')[1];
+  const base = (f.n || '').replace(/\.[^.]*$/, '') || 'Звонилка ' + new Date(m.ts).toLocaleString('sv').replace(/:/g, '-');
+  return base + '.' + ext;
+}
+async function saveFile(m) {
+  const blob = await Media.get(m.id).catch(() => null);
+  if (!(blob instanceof Blob)) return toast('Файла нет на этом устройстве.');
+  if (App) {
+    if (!App.saveBegin) return toast('Чтобы сохранять в галерею, обновите приложение: нужен новый файл zvonilka.apk.', 6000);
+    if (!App.saveBegin(fileName(m), m.file.ty)) return toast('Не получилось сохранить.');
+    for (let o = 0; o < blob.size; o += 786432) {
+      const b = new Uint8Array(await blob.slice(o, o + 786432).arrayBuffer());
+      let s = '';
+      for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768));
+      if (!App.saveChunk(btoa(s))) return toast('Не получилось сохранить: возможно, кончилось место.', 5000);
+    }
+    return toast(App.saveEnd() ? 'Сохранено в галерею, альбом «Звонилка».' : 'Не получилось сохранить.', 4000);
+  }
+  const a = document.createElement('a');
+  a.href = await Media.url(m.id);
+  a.download = fileName(m);
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+// ---------- журнал для разработчика (значок жука) ----------
+// В переписке этого нет: подробности о каждом звонке лежат отдельно, последние 20, на этом устройстве.
+
+function devNote(text) {
+  const list = Store.get('devNotes', []);
+  list.push({ at: Date.now(), text: String(text).slice(0, 200) });
+  Store.set('devNotes', list.slice(-80));
+}
+// Раз в 5 секунд — строка замеров. Запись идёт по ходу звонка: если телефон сядет, журнал останется.
+function sampleCall(call, st, inb, rin, pair) {
+  const q = call.quality, now = Date.now(), p = q.smp || {};
+  q.smpN = (q.smpN || 0) + 1;
+  if (q.smpN % (q.smpStep || 5)) return;
+  const sec = p.at ? (now - p.at) / 1000 : 0, d = (a, b) => sec && b != null ? Math.max(0, (a || 0) - b) : 0;
+  let fh = 0, fps = 0;
+  st.forEach(r => { if (r.type === 'inbound-rtp' && r.kind === 'video') { fh = r.frameHeight || 0; fps = Math.round(r.framesPerSecond || 0); } });
+  const cur = { at: now, rx: pair?.bytesReceived, tx: pair?.bytesSent, lost: inb?.packetsLost, got: inb?.packetsReceived, hid: inb?.concealedSamples,
+                all: inb?.totalSamplesReceived, jb: inb?.jitterBufferDelay, jn: inb?.jitterBufferEmittedCount };
+  const got = d(cur.got, p.got), lost = d(cur.lost, p.lost), all = d(cur.all, p.all), jn = d(cur.jn, p.jn), pc = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
+  if (sec) {
+    (q.log = q.log || []).push([Math.round((now - S.startedAt) / 1000), Math.round((pair?.currentRoundTripTime || 0) * 1000),
+      pc(lost, lost + got), Math.round((rin?.fractionLost || 0) * 1000) / 10, pc(d(cur.hid, p.hid), all), jn ? Math.round(d(cur.jb, p.jb) / jn * 1000) : 0,
+      Math.round((inb?.jitter || 0) * 1000), Math.round(d(cur.rx, p.rx) * 8 / sec / 1000), Math.round(d(cur.tx, p.tx) * 8 / sec / 1000), fh, fps]);
+    if (q.log.length > 240) { q.log = q.log.filter((x, i) => i % 2); q.smpStep = (q.smpStep || 5) * 2; }
+  }
+  q.smp = cur;
+  const net = navigator.connection;
+  q.net = [netName(), net?.effectiveType, net?.downlink && net.downlink + ' Мбит/с'].filter(Boolean).join(', ');
+  Store.set('liveLog', callReport('cut', call));
+}
+function keepLog(r) {
+  Store.del('liveLog');
+  Store.set('callLogs', Store.get('callLogs', []).filter(x => !r.callId || x.callId !== r.callId).concat([r]).slice(-20));
+}
+{ const left = Store.get('liveLog', null); if (left) keepLog(left); }   // прошлый звонок кончился вместе с приложением
+
+const KIND = { end: 'завершён', drop: 'связь оборвалась', fail: 'не соединился', noanswer: 'без ответа', cut: 'оборвался вместе с приложением' };
+function reportText(r, live = false) {
+  const t = [`${new Date(r.at).toLocaleString('ru')} · ${r.me || '?'} ${r.role === 'answerer' ? '←' : '→'} ${r.peer || '?'}${live ? '' : ' · ' + (KIND[r.kind] || r.kind)}`,
+    `звонок ${r.callId || '—'}, версия ${r.v}, ${r.dev}`, `длительность: ${spoken((r.dur || 0) * 1000)}`];
+  for (const [name, v] of [['причина', r.reason], ['качество', r.q], ['путь', r.path], ['сеть', r.net], ['реле', r.relays?.join(' · ')], ['сбой', r.err]]) if (v) t.push(name + ': ' + v);
+  if (r.ev?.length) t.push('', 'события (время UTC):', ...r.ev.map(x => '  ' + x));
+  if (r.rows?.length) t.push('', 'сводка:', ...r.rows.map(x => '  ' + x));
+  if (r.log?.length) {
+    const head = ['сек', 'задержка,мс', 'потери к вам,%', 'от вас,%', 'дорисовано,%', 'запас,мс', 'дрожание,мс', 'приём,кбит/с', 'отдача,кбит/с', 'видео', 'к/с'];
+    t.push('', 'замеры:', '  ' + head.join(' | '), ...r.log.map(x => '  ' + x.map((v, i) => String(v).padStart(head[i].length)).join(' | ')));
+  }
+  if (r.ua) t.push('', r.ua);
+  return t.join('\n');
+}
+function nowText() {
+  const t = [`Звонилка ${PAGE_VERSION} · ${new Date().toLocaleString('ru')}`,
+    'устройство: ' + [App ? 'приложение для Android' : Desk ? 'программа ' + (DeskInfo.v || '') : 'браузер', osName, netName()].filter(Boolean).join(', '),
+    'реле: ' + (Relay.links.map(l => hostName(new URL(l.url).hostname) + (l.ready ? ' ✓' : ' ✗') + (l.connects > 1 ? ' переподключений ' + (l.connects - 1) : '')).join(' · ') || 'не запущены')];
+  if (lastError) t.push('последний сбой: ' + lastError);
+  if (S.call) t.push('', 'СЕЙЧАС ИДЁТ ЗВОНОК', reportText(callReport('end', S.call), true));
+  const notes = Store.get('devNotes', []);
+  if (notes.length) t.push('', 'фото и видео:', ...notes.slice(-40).map(n => '  ' + new Date(n.at).toLocaleString('ru', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' ' + n.text));
+  return t.join('\n');
+}
+let dbgTimer = 0;
+function openDebug(c) {
+  $('dbgNow').textContent = nowText();
+  const calls = Store.get('callLogs', []).filter(r => !c || r.cid === c.id).reverse(), ids = new Set(calls.map(r => 'call-' + r.callId));
+  // Звонки до этой версии: от них осталась одна строчка качества.
+  const old = c ? loadHistory(c.id).filter(m => m.q && !ids.has(m.id)).slice(-20).reverse().map(m => ({ head: timeOf(m.ts) + ' · ' + m.sys, text: m.sys + ' · ' + timeOf(m.ts) + '\n' + m.q })) : [];
+  const rows = calls.map(r => ({ head: `${timeOf(Date.parse(r.at))} · ${spoken((r.dur || 0) * 1000)} · ${KIND[r.kind] || r.kind}`, text: reportText(r) })).concat(old);
+  $('dbgCalls').replaceChildren(...rows.map(x => {
+    const d = document.createElement('details'), s = document.createElement('summary'), p = document.createElement('pre');
+    s.textContent = x.head;
+    p.textContent = x.text;
+    d.append(s, p);
+    return d;
+  }));
+  $('dbgNone').hidden = rows.length > 0;
+  $('dbgTitle').textContent = 'Журнал' + (c ? ': ' + c.name : '');
+  $('dbg').hidden = false;
+  clearInterval(dbgTimer);
+  dbgTimer = setInterval(() => { if (S.call && getSelection().isCollapsed) $('dbgNow').textContent = nowText(); }, 2000);
+}
+function closeDebug() { clearInterval(dbgTimer); $('dbg').hidden = true; }
+async function copyDebug() {
+  const text = [nowText(), ...[...$('dbgCalls').querySelectorAll('pre')].map(p => p.textContent)].join('\n\n' + '='.repeat(40) + '\n');
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const a = document.createElement('textarea');
+    a.value = text;
+    $('dbg').append(a);
+    a.select();
+    document.execCommand('copy');
+    a.remove();
+  }
+  toast('Журнал скопирован — вставьте его в сообщение.', 4000);
+}
+
 // Новое сообщение от контакта. Если переписка с ним сейчас не перед глазами — счётчик и всплывающее уведомление.
 function onIncoming(c, text) {
   const screen = document.body.dataset.screen;
@@ -3567,29 +4321,25 @@ function renderConv() {
   const c = convContact;
   if (!c) return;
   renderConvHead();
-  renderHistory($('convLog'), loadHistory(c.id), 'Сообщения шифруются и идут через общественные реле. Если собеседник не в сети, они дождутся, пока он откроет звонилку. История хранится только в этом браузере.');
+  renderHistory($('convLog'), loadHistory(c.id), 'Сообщения шифруются и идут через общественные реле. Если собеседник не в сети, они дождутся, пока он откроет звонилку. История хранится только в этом браузере.', c);
 }
-function renderHistory(log, list, emptyText) {
-  if (!list.length) {
+function renderHistory(log, list, emptyText, c) {
+  const coming = buildReceiving(c);
+  if (!list.length && !coming.length) {
     const p = document.createElement('p');
     p.className = 'chat-empty';
     p.textContent = emptyText;
     log.replaceChildren(p);
   } else {
     log.replaceChildren(...list.map(m => {
+      if (m.file) return buildMedia(c, m);
       if (!m.sys) return buildMessage(m.text, m.mine, m.ts, m.mine ? (m.status === 'delivered' ? ' ✓✓' : ' ✓') : '');
       const el = document.createElement('div');
       el.className = 'msg-sys' + (m.call ? ' call' : '') + (CALL_ICON[m.call] === 'callMissed' ? ' missed' : '');
       if (m.call) el.innerHTML = iconSvg(CALL_ICON[m.call] || 'phone');
       el.append(m.sys + ' · ' + timeOf(m.ts));
-      if (!m.q) return el;
-      const box = document.createElement('div'), q = document.createElement('div');
-      box.className = 'msg-sys call-box';
-      q.className = 'call-q';
-      q.textContent = m.q;
-      box.append(el, q);
-      return box;
-    }));
+      return el;   // качество связи (m.q) — в журнале, под значком жука
+    }), ...coming);
   }
   log.scrollTop = log.scrollHeight;
 }
@@ -3686,7 +4436,9 @@ function dropContact(c) {
   if (ringing?.c === c) stopRinging();
   contacts = contacts.filter(x => x !== c);
   saveContacts();   // служба приложения тоже перестанет его слушать
+  for (const m of loadHistory(c.id)) if (m.file) Media.del(m.id);
   Store.del('history.' + c.id);
+  Store.set('callLogs', Store.get('callLogs', []).filter(x => x.cid !== c.id));
   if (convContact === c) convContact = null;
   Relay.presence.delete(c.id);
   for (const [topic, id] of Relay.presenceOwners) if (id === c.id) Relay.presenceOwners.delete(topic);
@@ -4246,6 +4998,8 @@ window.zvApp = {
   },
   back() {
     const screen = document.body.dataset.screen;
+    if (viewing) { closeViewer(); return true; }
+    if (!$('dbg').hidden) { closeDebug(); return true; }
     if (!$('ring').hidden || screen === 'home') return false;
     if (screen === 'call') minimizeCall();
     else toHome();
@@ -4357,6 +5111,45 @@ $('createBtn').onclick = () => {
   history.pushState(null, '', '#' + S.room);
   enterCall(true);
 };
+// Ссылка-приглашение из мессенджера открывается в браузере, а контакт нужен в программе (или наоборот) —
+// поэтому ссылку можно просто вставить в контакты. Пустое поле и «Вставить» — берём из буфера обмена сами.
+async function pasteInvite() {
+  let text = $('pasteInput').value.trim();
+  if (!text) {
+    try { text = await navigator.clipboard.readText(); } catch (e) {}
+    if (!parseAddLink(text)) {
+      $('pasteInput').focus();
+      return toast('Сначала скопируйте ссылку-приглашение: правой кнопкой по ссылке → «Копировать ссылку». Потом снова нажмите «Вставить».', 8000);
+    }
+  }
+  const add = parseAddLink(text);
+  if (!add) return toast('Это не приглашение в контакты. Попросите прислать новое: в Звонилке это кнопка «Добавить».', 7000);
+  $('pasteInput').value = '';
+  openAddScreen(add, true);
+}
+$('pasteForm').onsubmit = e => { e.preventDefault(); pasteInvite(); };
+$('pasteInput').addEventListener('input', () => { if (parseAddLink($('pasteInput').value)) pasteInvite(); });
+$('pasteForm').hidden = !!App;   // в приложение для Android приглашения приходят сами
+// Программа для Windows: скопировали приглашение и открыли программу — она сама предлагает добавить.
+// Каждое приглашение — один раз: отказались — больше не навязываем.
+let clipCheckAt = 0;
+async function clipInvite() {
+  if (!Desk || pageBusy() || Date.now() - clipCheckAt < 1500) return;
+  clipCheckAt = Date.now();
+  let text = '';
+  try { text = await navigator.clipboard.readText(); } catch (e) { return; }
+  const add = parseAddLink(text);
+  if (!add || add.expired || add.id === Me.id || contacts.some(x => x.me === add.id || (x.id === add.id && x.secret === add.secret))) return;
+  const seen = Store.get('clipSeen', []);
+  if (seen.includes(add.secret) || pageBusy()) return;
+  Store.set('clipSeen', seen.concat(add.secret).slice(-20));
+  openAddScreen(add, true);
+}
+if (Desk) {
+  addEventListener('focus', clipInvite);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') clipInvite(); });
+  setTimeout(clipInvite, 1500);
+}
 $('joinForm').onsubmit = e => {
   e.preventDefault();
   if (callBusy()) return;
@@ -4410,6 +5203,25 @@ document.querySelectorAll('.js-cam').forEach(b => b.onclick = toggleCam);
 $('flipBtn').onclick = switchCamera;
 $('chatBtn').onclick = () => setChatOpen(!S.chatOpen);
 $('chatClose').onclick = () => setChatOpen(false);
+$('chatAttach').onclick = () => attach(S.chatWith);
+$('convAttach').onclick = () => attach(convContact);
+$('filePick').onchange = e => { if (pickFor && e.target.files.length) sendFiles(pickFor, e.target.files); };
+$('convBug').onclick = () => openDebug(convContact);
+$('callBug').onclick = () => openDebug(S.chatWith || S.contact);
+$('dbgClose').onclick = closeDebug;
+$('dbgCopy').onclick = copyDebug;
+$('viewClose').onclick = closeViewer;
+$('viewSave').onclick = () => viewing && saveFile(viewing).catch(e => { noteError(e); toast('Не получилось сохранить.'); });
+$('viewBody').onclick = e => { if (e.target === e.currentTarget) closeViewer(); };
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (viewing) closeViewer(); else if (!$('dbg').hidden) closeDebug(); } });
+// На компьютере файлы можно перетащить в переписку или вставить из буфера (снимок экрана).
+for (const [box, who] of [[document.querySelector('.conv'), () => convContact], [$('chat'), () => S.chatWith]]) {
+  const has = e => who() && canAttach() && [...(e.dataTransfer?.types || [])].includes('Files');
+  box.addEventListener('dragover', e => { if (has(e)) { e.preventDefault(); box.classList.add('drop'); } });
+  box.addEventListener('dragleave', e => { if (!box.contains(e.relatedTarget)) box.classList.remove('drop'); });
+  box.addEventListener('drop', e => { box.classList.remove('drop'); if (has(e)) { e.preventDefault(); sendFiles(who(), e.dataTransfer.files); } });
+  box.addEventListener('paste', e => { if (who() && e.clipboardData?.files.length) { e.preventDefault(); sendFiles(who(), e.clipboardData.files); } });
+}
 $('chatForm').onsubmit = e => { e.preventDefault(); sendChat(); };
 $('chatInput').addEventListener('keydown', e => { if (e.key === 'Escape') setChatOpen(false); });
 navigator.mediaDevices?.addEventListener?.('devicechange', countCameras);
@@ -4509,8 +5321,8 @@ document.addEventListener('visibilitychange', () => {
 // не мешаем: в фоне или при возвращении в приложение, если нет звонка и недописанного сообщения.
 let updateTo = 0, updateCheckedAt = 0;
 function pageBusy() {
-  return S.active || ringing || pendingAccept || pendingAdd || pendingLink || editingNames || !$('inviteBox').hidden
-    || $('convInput').value || $('joinInput').value || !['home', 'conv', 'ended'].includes(document.body.dataset.screen);
+  return S.active || ringing || jobs.size || recv.size || viewing || !$('dbg').hidden || pendingAccept || pendingAdd || pendingLink || editingNames || !$('inviteBox').hidden
+    || $('convInput').value || $('joinInput').value || $('pasteInput').value || !['home', 'conv', 'ended'].includes(document.body.dataset.screen);
 }
 function applyUpdate() {
   if (!updateTo || pageBusy()) return;
@@ -4567,7 +5379,7 @@ window.addEventListener('pagehide', () => { try { S.call?.close(); S.peer?.destr
 // Уход со страницы обрывает звонок — браузер переспросит. Без сервера то же и пока ждём ответа:
 // приглашение живёт только в этой вкладке.
 window.addEventListener('beforeunload', e => {
-  if (S.active && (S.connected || (S.mode === 'direct' && S.call))) { e.preventDefault(); e.returnValue = ''; }
+  if (jobs.size || (S.active && (S.connected || (S.mode === 'direct' && S.call)))) { e.preventDefault(); e.returnValue = ''; }
 });
 updateControls();
 route();

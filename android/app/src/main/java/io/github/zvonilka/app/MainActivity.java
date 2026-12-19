@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
     static final String HOME = "https://" + HOST + BASE;
     static final String ACTION_ACCEPT = "zv.ACCEPT", ACTION_OPEN = "zv.OPEN";
     static final String EXTRA_CALL = "callId", EXTRA_CONTACT = "contactId";
-    private static final int REQ_START = 1, REQ_MEDIA = 2, REQ_RING = 3, REQ_MSG = 4;
+    private static final int REQ_START = 1, REQ_MEDIA = 2, REQ_RING = 3, REQ_MSG = 4, REQ_FILES = 5;
     private static final Map<String, String> MIME = new HashMap<>();
     static {
         MIME.put("html", "text/html");
@@ -76,6 +76,7 @@ public class MainActivity extends Activity {
     private String pendingAccept;
     private volatile boolean fastStart;
     private PermissionRequest pendingPerm;
+    private android.webkit.ValueCallback<Uri[]> pendingFiles;   // страница ждёт выбранные фото и видео
 
     static Intent acceptIntent(Context ctx, String callId) {
         return new Intent(ctx, MainActivity.class).setAction(ACTION_ACCEPT).putExtra(EXTRA_CALL, callId)
@@ -352,6 +353,17 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
+        if (code == REQ_FILES) {
+            List<Uri> list = new ArrayList<>();
+            if (result == RESULT_OK && data != null) {
+                android.content.ClipData clip = data.getClipData();
+                if (clip != null) for (int i = 0; i < clip.getItemCount(); i++) list.add(clip.getItemAt(i).getUri());
+                else if (data.getData() != null) list.add(data.getData());
+            }
+            if (pendingFiles != null) pendingFiles.onReceiveValue(list.isEmpty() ? null : list.toArray(new Uri[0]));
+            pendingFiles = null;
+            return;
+        }
         super.onActivityResult(code, result, data);
         if ((code != REQ_RING && code != REQ_MSG) || result != RESULT_OK || data == null) return;
         Uri u = data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);   // null — «Без звука»
@@ -480,6 +492,28 @@ public class MainActivity extends Activity {
     }
 
     private class Chrome extends WebChromeClient {
+        // «Скрепка» в переписке: системный выбор фото и видео (доступ ко всей галерее для него не нужен).
+        @Override public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> cb, FileChooserParams params) {
+            if (pendingFiles != null) pendingFiles.onReceiveValue(null);
+            pendingFiles = cb;
+            Intent pick = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"}).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    startActivityForResult(new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES)
+                            .putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, 20), REQ_FILES);
+                    return true;
+                }
+            } catch (Exception e) {}
+            try {
+                startActivityForResult(pick, REQ_FILES);
+            } catch (Exception e) {
+                pendingFiles = null;
+                cb.onReceiveValue(null);
+            }
+            return true;
+        }
+
         @Override public void onPermissionRequest(PermissionRequest req) {
             runOnUiThread(() -> {
                 List<String> need = new ArrayList<>();
@@ -606,6 +640,65 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void callAudio(boolean speaker, boolean video) {
             ZvService s = ZvService.instance;
             if (s != null) s.callAudio(speaker, video);
+        }
+
+        // Сохранить фото или видео из переписки в галерею, альбом «Звонилка». Страница отдаёт файл кусками.
+        private Uri saveUri;
+        private OutputStream saveOut;
+
+        @JavascriptInterface public synchronized boolean saveBegin(String name, String mime) {
+            saveDrop();
+            if (android.os.Build.VERSION.SDK_INT < 29 || mime == null) return false;
+            boolean video = mime.startsWith("video/");
+            if (!video && !mime.startsWith("image/")) return false;
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
+            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, (video ? "Movies" : "Pictures") + "/Звонилка");
+            v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+            try {
+                saveUri = getContentResolver().insert(video ? android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                        : android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                saveOut = getContentResolver().openOutputStream(saveUri);
+                return saveOut != null;
+            } catch (Exception e) {
+                saveDrop();
+                return false;
+            }
+        }
+
+        @JavascriptInterface public synchronized boolean saveChunk(String b64) {
+            if (saveOut == null) return false;
+            try {
+                saveOut.write(android.util.Base64.decode(b64, android.util.Base64.DEFAULT));
+                return true;
+            } catch (Exception e) {
+                saveDrop();
+                return false;
+            }
+        }
+
+        @JavascriptInterface public synchronized boolean saveEnd() {
+            if (saveOut == null) return false;
+            try {
+                saveOut.close();
+                saveOut = null;
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+                getContentResolver().update(saveUri, v, null, null);
+                saveUri = null;
+                return true;
+            } catch (Exception e) {
+                saveDrop();
+                return false;
+            }
+        }
+
+        private void saveDrop() {
+            try { if (saveOut != null) saveOut.close(); } catch (Exception e) {}
+            try { if (saveUri != null) getContentResolver().delete(saveUri, null, null); } catch (Exception e) {}
+            saveOut = null;
+            saveUri = null;
         }
 
         @JavascriptInterface public void share(String text, String url) {

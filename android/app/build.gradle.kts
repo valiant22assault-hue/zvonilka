@@ -18,8 +18,8 @@ android {
         applicationId = "io.github.zvonilka.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 12
-        versionName = "2.1"
+        versionCode = 13
+        versionName = "2.2"
     }
 
     signingConfigs {
@@ -69,7 +69,7 @@ abstract class CopyWeb : DefaultTask() {
 
 val copyWeb = tasks.register<CopyWeb>("copyWeb") {
     val root = rootProject.file("..")
-    files.from(listOf("index.html", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png").map { root.resolve(it) })
+    files.from(listOf("index.html", "media.js", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png").map { root.resolve(it) })
 }
 
 androidComponents {
