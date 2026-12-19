@@ -583,7 +583,7 @@
 <script>
 'use strict';
 
-const PAGE_VERSION = 2026121902;   // при каждой выкладке — новое число здесь и в version.txt (см. «обновление страницы»)
+const PAGE_VERSION = 2026121903;   // при каждой выкладке — новое число здесь и в version.txt (см. «обновление страницы»)
 
 // Свой сервер в Петербурге: реле для вызовов и посредник для разговора. С ноября 2026-го российские провайдеры
 // замораживают соединения с зарубежными облаками (AWS, Hetzner и др.) примерно после 16 КБ — а оба общественных реле
@@ -5352,7 +5352,7 @@ function applyUpdate() {
 }
 // ---------- обновление приложения для Android ----------
 // Что нового лежит на своём сервере — в app.json: { code, name, sha256, only }. only — имя, кому показывать первым
-// (проверить на своём телефоне); без него — всем. Прежние приложения (до 2.3) обновляются через браузер, новые — сами.
+// (проверить на своём телефоне); без него — всем. Приложения с 2.3 обновляются сами; прежние просят прислать файл.
 const APP_URL = `https://${OWN.host}/app/`;
 let newApp = null, appCheckedAt = 0;
 const appCode = () => App.appVersion ? App.appVersion() : App.saveBegin ? 13 : 12;
@@ -5369,19 +5369,17 @@ async function checkApp(force = false) {
   if (!newApp || !$('upd').hidden || S.active || ringing || pendingAccept || jobs.size || (!force && Date.now() < Store.get('updLater', 0))) return false;
   const steps = App.update
     ? ['Нажмите «Обновить».', 'Если телефон попросит разрешение, включите «Разрешить установку» и вернитесь назад.', 'На вопрос «Обновить приложение?» нажмите «Обновить». Потом откройте Звонилку снова.']
-    : ['Нажмите «Обновить» — откроется браузер.', 'Там нажмите «Скачать» и откройте скачанный файл.', 'Если телефон спросит, разрешите браузеру устанавливать приложения.', 'Нажмите «Обновить». Потом откройте Звонилку снова.'];
+    : ['Попросите у Михаила файл новой Звонилки.', 'Когда файл придёт, нажмите на него, потом — «Обновить».', 'Откройте Звонилку снова. Дальше она будет обновляться сама.'];
   $('updSteps').replaceChildren(...steps.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
   $('updState').hidden = true;
   $('updGo').disabled = false;
+  $('updGo').hidden = !App.update;   // прежнее приложение (до 2.3) само обновиться не умеет, а через браузер не хотим
+  $('updLater').textContent = App.update ? 'Позже' : 'Понятно';
   $('upd').hidden = false;
   return true;
 }
 function startAppUpdate() {
-  if (!newApp) return;
-  if (!App.update) {
-    location.href = APP_URL;   // чужой адрес приложение открывает в браузере
-    return;
-  }
+  if (!newApp || !App.update) return;
   const r = App.update(newApp.sha256);
   if (r === 'ok') appUpdateState('load', 0);
   else appUpdateState(r === 'perm' ? 'perm' : 'error');
