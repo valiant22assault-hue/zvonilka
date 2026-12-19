@@ -642,6 +642,29 @@ public class MainActivity extends Activity {
             if (s != null) s.callAudio(speaker, video);
         }
 
+        @JavascriptInterface public int appVersion() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+            } catch (PackageManager.NameNotFoundException e) {
+                return 0;
+            }
+        }
+
+        /** "ok" — качаем и ставим; "perm" — сначала открыли настройки: нужно разрешить звонилке устанавливать приложения. */
+        @JavascriptInterface public String update(String sha256) {
+            if (sha256 == null || !sha256.matches("[0-9a-f]{64}")) return "error";
+            if (!getPackageManager().canRequestPackageInstalls()) {
+                runOnUiThread(() -> {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+                    } catch (Exception e) {}
+                });
+                return "perm";
+            }
+            Updater.start(MainActivity.this, sha256);
+            return "ok";
+        }
+
         // Сохранить фото или видео из переписки в галерею, альбом «Звонилка». Страница отдаёт файл кусками.
         private Uri saveUri;
         private OutputStream saveOut;

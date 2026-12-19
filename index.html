@@ -190,6 +190,9 @@
   #dbgBody { flex: 1; min-height: 0; overflow: auto; padding: 4px 16px 24px; }
   #dbg pre { margin: 8px 0 16px; overflow-x: auto; color: #c9ced8; font: 12px/1.5 ui-monospace, Consolas, monospace; user-select: text; -webkit-user-select: text; }
   #dbg summary { padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; font-size: 14px; }
+  .steps { margin: 0 0 18px; padding-left: 22px; text-align: left; font-size: 15px; line-height: 1.45; }
+  .steps li { margin-bottom: 8px; }
+  #updState { margin: 12px 0 0; color: var(--muted); font-size: 14px; }
   .chat-form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
   .chat-form input { flex: 1; min-width: 0; padding: 10px 12px; background: rgba(0,0,0,.25); border: 1px solid var(--line); border-radius: 12px; outline: none; }
   .chat-form input:focus { border-color: var(--accent); }
@@ -510,6 +513,16 @@
     <div id="dbgCalls"></div>
   </div>
 </div>
+<div id="upd" class="ring" hidden>
+  <div class="ring-card wide">
+    <h2>Требуется обновление</h2>
+    <p class="sub">Вышла новая Звонилка: можно отправлять фото и видео. Контакты и переписка останутся.</p>
+    <ol id="updSteps" class="steps"></ol>
+    <button id="updGo" class="btn btn-primary" type="button">Обновить</button>
+    <p id="updState" hidden></p>
+    <button id="updLater" class="btn btn-link" type="button">Позже</button>
+  </div>
+</div>
 <div id="ctlAsk" class="ring" hidden>
   <div class="ring-card wide">
     <h2 id="ctlAskTitle"></h2>
@@ -570,7 +583,7 @@
 <script>
 'use strict';
 
-const PAGE_VERSION = 2026121901;   // при каждой выкладке — новое число здесь и в version.txt (см. «обновление страницы»)
+const PAGE_VERSION = 2026121902;   // при каждой выкладке — новое число здесь и в version.txt (см. «обновление страницы»)
 
 // Свой сервер в Петербурге: реле для вызовов и посредник для разговора. С ноября 2026-го российские провайдеры
 // замораживают соединения с зарубежными облаками (AWS, Hetzner и др.) примерно после 16 КБ — а оба общественных реле
@@ -3773,7 +3786,7 @@ let sendQueue = Promise.resolve(), pickFor = null;
 const canAttach = () => !App || !!App.saveBegin;   // прежнее приложение для Android не умеет открывать выбор файлов
 function attach(c) {
   if (!c) return;
-  if (!canAttach()) return toast('Чтобы отправлять фото и видео, обновите приложение: нужен новый файл zvonilka.apk. Получать можно и так.', 7000);
+  if (!canAttach()) return checkApp(true).then(shown => shown || toast('Чтобы отправлять фото и видео, нужно обновить приложение. Закройте Звонилку после разговора и откройте снова — она предложит. Получать можно и так.', 7000));
   pickFor = c;
   $('filePick').value = '';
   $('filePick').click();
@@ -4161,7 +4174,7 @@ async function saveFile(m) {
   const blob = await Media.get(m.id).catch(() => null);
   if (!(blob instanceof Blob)) return toast('Файла нет на этом устройстве.');
   if (App) {
-    if (!App.saveBegin) return toast('Чтобы сохранять в галерею, обновите приложение: нужен новый файл zvonilka.apk.', 6000);
+    if (!App.saveBegin) return toast('Чтобы сохранять в галерею, обновите приложение: закройте Звонилку и откройте снова — она предложит.', 6000);
     if (!App.saveBegin(fileName(m), m.file.ty)) return toast('Не получилось сохранить.');
     for (let o = 0; o < blob.size; o += 786432) {
       const b = new Uint8Array(await blob.slice(o, o + 786432).arrayBuffer());
@@ -4985,7 +4998,8 @@ function pullCallLog() {
 window.zvApp = {
   soundsChanged: renderSounds,
   callLogChanged: pullCallLog,
-  resumed() { renderSounds(); pullCallLog(); checkUpdate(true); },
+  resumed() { renderSounds(); pullCallLog(); checkUpdate(true); checkApp(); },
+  updateState: appUpdateState,
   accept(callId) {
     if (ringing?.d.callId === callId) acceptRing();
     else pendingAccept = callId;
@@ -4998,6 +5012,7 @@ window.zvApp = {
   },
   back() {
     const screen = document.body.dataset.screen;
+    if (!$('upd').hidden) { $('updLater').click(); return true; }
     if (viewing) { closeViewer(); return true; }
     if (!$('dbg').hidden) { closeDebug(); return true; }
     if (!$('ring').hidden || screen === 'home') return false;
@@ -5203,6 +5218,9 @@ document.querySelectorAll('.js-cam').forEach(b => b.onclick = toggleCam);
 $('flipBtn').onclick = switchCamera;
 $('chatBtn').onclick = () => setChatOpen(!S.chatOpen);
 $('chatClose').onclick = () => setChatOpen(false);
+$('updGo').onclick = startAppUpdate;
+$('updLater').onclick = () => { $('upd').hidden = true; Store.set('updLater', Date.now() + 12 * 3600000); };
+setTimeout(checkApp, 3000);
 $('chatAttach').onclick = () => attach(S.chatWith);
 $('convAttach').onclick = () => attach(convContact);
 $('filePick').onchange = e => { if (pickFor && e.target.files.length) sendFiles(pickFor, e.target.files); };
@@ -5332,6 +5350,51 @@ function applyUpdate() {
   Store.set('updateTried', { v: updateTo, at: Date.now() });
   location.replace(location.pathname + '?v=' + Date.now().toString(36) + location.hash);
 }
+// ---------- обновление приложения для Android ----------
+// Что нового лежит на своём сервере — в app.json: { code, name, sha256, only }. only — имя, кому показывать первым
+// (проверить на своём телефоне); без него — всем. Прежние приложения (до 2.3) обновляются через браузер, новые — сами.
+const APP_URL = `https://${OWN.host}/app/`;
+let newApp = null, appCheckedAt = 0;
+const appCode = () => App.appVersion ? App.appVersion() : App.saveBegin ? 13 : 12;
+// force — человек нажал на скрепку, а приложение старое: показываем, даже если недавно выбрали «Позже».
+async function checkApp(force = false) {
+  if (!App) return false;
+  if (Date.now() - appCheckedAt > 600000) {
+    try {
+      const d = await (await fetch(APP_URL + 'app.json?' + Date.now(), { cache: 'no-store' })).json();
+      appCheckedAt = Date.now();
+      newApp = d.code > appCode() && /^[0-9a-f]{64}$/.test(d.sha256) && (!d.only || d.only === Me.name) ? d : null;
+    } catch (e) { return false; }
+  }
+  if (!newApp || !$('upd').hidden || S.active || ringing || pendingAccept || jobs.size || (!force && Date.now() < Store.get('updLater', 0))) return false;
+  const steps = App.update
+    ? ['Нажмите «Обновить».', 'Если телефон попросит разрешение, включите «Разрешить установку» и вернитесь назад.', 'На вопрос «Обновить приложение?» нажмите «Обновить». Потом откройте Звонилку снова.']
+    : ['Нажмите «Обновить» — откроется браузер.', 'Там нажмите «Скачать» и откройте скачанный файл.', 'Если телефон спросит, разрешите браузеру устанавливать приложения.', 'Нажмите «Обновить». Потом откройте Звонилку снова.'];
+  $('updSteps').replaceChildren(...steps.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
+  $('updState').hidden = true;
+  $('updGo').disabled = false;
+  $('upd').hidden = false;
+  return true;
+}
+function startAppUpdate() {
+  if (!newApp) return;
+  if (!App.update) {
+    location.href = APP_URL;   // чужой адрес приложение открывает в браузере
+    return;
+  }
+  const r = App.update(newApp.sha256);
+  if (r === 'ok') appUpdateState('load', 0);
+  else appUpdateState(r === 'perm' ? 'perm' : 'error');
+}
+function appUpdateState(st, pct = 0) {
+  const text = { load: 'Скачиваем… ' + pct + '%', install: 'Устанавливаем…', ask: 'Нажмите «Обновить» в окне телефона.', cancel: 'Установка отменена. Можно нажать «Обновить» ещё раз.',
+                 perm: 'Включите «Разрешить установку», вернитесь сюда и снова нажмите «Обновить».',
+                 error: 'Не получилось. Проверьте интернет и нажмите «Обновить» ещё раз.' }[st];
+  if (!text) return;
+  $('updState').textContent = text;
+  $('updState').hidden = false;
+  $('updGo').disabled = st === 'load' || st === 'install';
+}
 async function checkUpdate(returned = false) {
   if (Date.now() - updateCheckedAt < 600000) return;
   updateCheckedAt = Date.now();
@@ -5344,7 +5407,7 @@ async function checkUpdate(returned = false) {
 setInterval(checkUpdate, 3600000);
 setTimeout(checkUpdate, 30000);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') checkUpdate(true);
+  if (document.visibilityState === 'visible') { checkUpdate(true); checkApp(); }
   else applyUpdate();
 });
 
