@@ -496,10 +496,14 @@ public class MainActivity extends Activity {
         @Override public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> cb, FileChooserParams params) {
             if (pendingFiles != null) pendingFiles.onReceiveValue(null);
             pendingFiles = cb;
+            // Страница просит галерею (image/*, video/*) или любые файлы (пусто).
+            boolean media = false;
+            for (String t : params.getAcceptTypes()) media |= t != null && (t.startsWith("image") || t.startsWith("video"));
             Intent pick = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                    .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"}).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            if (media) pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
             try {
-                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                if (media && android.os.Build.VERSION.SDK_INT >= 33) {
                     startActivityForResult(new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES)
                             .putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, 20), REQ_FILES);
                     return true;
@@ -665,22 +669,27 @@ public class MainActivity extends Activity {
             return "ok";
         }
 
-        // Сохранить фото или видео из переписки в галерею, альбом «Звонилка». Страница отдаёт файл кусками.
+        // Сохранить фото или видео из переписки в галерею, альбом «Звонилка», остальное — в «Загрузки/Звонилка». Страница отдаёт файл кусками.
         private Uri saveUri;
         private OutputStream saveOut;
 
         @JavascriptInterface public synchronized boolean saveBegin(String name, String mime) {
             saveDrop();
             if (android.os.Build.VERSION.SDK_INT < 29 || mime == null) return false;
-            boolean video = mime.startsWith("video/");
-            if (!video && !mime.startsWith("image/")) return false;
+            boolean video = mime.startsWith("video/"), doc = !video && !mime.startsWith("image/");
+            if (doc) {
+                String ext = name.substring(name.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT);
+                String known = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+                mime = known != null ? known : "application/octet-stream";
+            }
             android.content.ContentValues v = new android.content.ContentValues();
             v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
             v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
-            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, (video ? "Movies" : "Pictures") + "/Звонилка");
+            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, (doc ? "Download" : video ? "Movies" : "Pictures") + "/Звонилка");
             v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
             try {
-                saveUri = getContentResolver().insert(video ? android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                saveUri = getContentResolver().insert(doc ? android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                        : video ? android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
                         : android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
                 saveOut = getContentResolver().openOutputStream(saveUri);
                 return saveOut != null;
