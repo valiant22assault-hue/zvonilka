@@ -525,7 +525,7 @@
 
 <section id="ended" class="screen center">
   <div class="card" style="text-align:center">
-    <h2>Звонок завершён</h2>
+    <h2 id="endedTitle">Звонок завершён</h2>
     <p id="endedText" class="sub">Ссылка продолжает работать — можно вернуться в ту же комнату.</p>
     <button id="rejoinBtn" class="btn btn-primary" type="button">Вернуться в звонок</button>
     <button id="homeBtn" class="btn btn-link" type="button">На главную</button>
@@ -636,7 +636,7 @@
 <script>
 'use strict';
 
-const PAGE_VERSION = 2026122101;   // при каждой выкладке — новое число здесь и в version.txt (см. «обновление страницы»)
+const PAGE_VERSION = 2026122301;   // при каждой выкладке — новое число здесь и в version.txt (см. «обновление страницы»)
 
 // Свой сервер в Петербурге: реле для вызовов и посредник для разговора. С ноября 2026-го российские провайдеры
 // замораживают соединения с зарубежными облаками (AWS, Hetzner и др.) примерно после 16 КБ — а оба общественных реле
@@ -2049,6 +2049,8 @@ function onMoveSignal(c, d) {
 }
 
 function onConnected() {
+  cancel('waitBack');
+  sealBye();
   $('waiting').hidden = true;
   $('callInfo').hidden = false;
   S.startedAt = Date.now();
@@ -2150,6 +2152,9 @@ function watchQuality(call) {
           q.silentSince = q.lastRx;
           noteCall('звук от собеседника перестал приходить', call, q.lastRx);
           moveCall(call, { soft: true });
+        } else if (q.silentSince && now - q.silentSince > 10000 && S.contact && peerVanished(S.contact)) {
+          noteCall('собеседник отключился от всех серверов', call);
+          return onRemoteGone();
         }
         q.rx = inb.packetsReceived;
       }
@@ -2243,8 +2248,7 @@ async function lostCall(call) {
   if (lastError) rows.push([['Сбой', 'b'], ': ', [lastError, 'bad']]);
   reportCall('drop', call, { reason, rows });
   dropCall();
-  setStatus('Связь оборвалась', { retry: true });
-  try { showDiag(rows, reason); } catch (e) { noteError(e); }
+  leaveCall(true, reason, 'lost');
 }
 
 // Журнал звонков на своём сервере: отчёт о каждом звонке — не соединился, оборвался, не дозвонились, завершён.
@@ -2332,8 +2336,10 @@ function onRemoteGone() {
   dropCall();
   if (!S.active) return;
   if (S.contact) return endContactCall('Собеседник завершил звонок.');
-  if (S.mode === 'direct') return setStatus('Собеседник отключился. Чтобы созвониться снова без сервера, нужно новое приглашение.', { share: false, retry: true });
+  if (S.mode === 'direct') return leaveCall(true, 'Собеседник отключился. Чтобы созвониться снова без сервера, нужно новое приглашение.');
+  // Звонок по ссылке: собеседник мог просто обновить страницу. Не вернулся за полминуты — разговор закончен.
   setStatus('Собеседник отключился. Ждём, пока вернётся…');
+  later('waitBack', 30000, () => { if (S.active && !S.connected) leaveCall(true, 'Собеседник завершил звонок. Ссылка продолжает работать — можно вернуться в ту же комнату.'); });
   if (S.role === 'guest') retry(1000);
 }
 
@@ -2374,6 +2380,10 @@ async function failCall(msg, call = null) {
   if (S.contact && !S.connected) logCall(S.contact, S.callId, 'failed');
   reportCall('fail', call || S.call, { reason: msg, rows });
   dropCall();
+  if (S.mode === 'direct') {   // контакт или звонок без сервера: само уже не соединится
+    const why = msg.replace(/^Не удалось соединиться:\s*/, '');
+    return leaveCall(true, why[0].toUpperCase() + why.slice(1), 'fail');
+  }
   if (!rows) return setStatus(msg + (lastError ? ' (сбой: ' + lastError + ')' : ''), { retry: true });
   // Сверху коротко и сразу просьба о снимке — до сводки внизу экрана многие не дочитывают.
   setStatus('Не удалось соединиться', { retry: true });
@@ -4991,7 +5001,16 @@ async function callContact(c) {
 async function onCallSignal(c, d) {
   if (d.t === 'cancel') {
     if (ringing?.d.callId === d.callId) missedCall(ringing.c, d.callId);
+    // Мы уже взяли трубку, а звонящий положил свою, не дождавшись соединения.
+    else if (S.contact === c && S.callId === d.callId && S.role === 'answerer' && !S.connected) endContactCall('Собеседник завершил звонок.');
     return;
+  }
+  if (d.t === 'gone' && !S.connected && !endedCalls.has(d.callId)) {   // звонок кончился, не успев начаться
+    if (ringing?.d.callId === d.callId) return missedCall(ringing.c, d.callId);
+    if (S.contact !== c || S.callId !== d.callId) return;
+    if (d.fail && S.call) return failCall('Не удалось соединиться. Позвоните ещё раз.', S.call);
+    if (S.role === 'offerer') logCall(c, d.callId, 'declined');
+    return endContactCall('Собеседник завершил звонок.');
   }
   if (['ask', 'move', 'moved', 'cands', 'gone'].includes(d.t)) return onMoveSignal(c, d);
   if (S.contact !== c || S.callId !== d.callId) return;
@@ -5029,6 +5048,23 @@ async function onCallSignal(c, d) {
     logCall(c, d.callId, 'busy');
     endContactCall(c.name + ' сейчас разговаривает.');
   }
+}
+// Прощание, зашифрованное заранее: когда страница закрывается, шифровать уже некогда.
+let byePacket = null;
+async function sealBye() {
+  const c = S.contact, callId = S.callId;
+  byePacket = null;
+  if (!c || !callId) return;
+  const { topic, key } = await pairOf(c.secret);
+  const data = await seal(key, { t: 'gone', callId, from: myIdFor(c), dev: Device.id });
+  if (S.callId === callId) byePacket = { callId, raw: MqttLink.packet(0x30, concatBytes(MqttLink.str(topic + '/sig'), data)) };
+}
+addEventListener('pagehide', () => { if (byePacket && byePacket.callId === S.callId) Relay.links.forEach(l => l.raw(byePacket.raw)); });
+// Звука нет, и все реле говорят, что собеседник отключился: у него закрыли программу или выключили компьютер.
+// (Просто пропавший интернет реле замечают не сразу, а при смене сети он тут же появляется снова.)
+function peerVanished(c) {
+  const list = (Relay.presence.get(c.id) || []).filter(Boolean);
+  return Relay.online() && list.length > 0 && list.every(p => p.on ? Date.now() - p.at > 150000 : Date.now() - p.at > 6000);
 }
 function endContactCall(text) {
   leaveCall(true, text);
@@ -5451,10 +5487,15 @@ async function enterCall(showNote) {
   connect();
 }
 
-function leaveCall(showEnded = true, text = '') {
+// how — чем кончилось: '' — положили трубку, 'lost' — связь оборвалась, 'fail' — не соединились.
+function leaveCall(showEnded = true, text = '', how = '') {
   const c = S.contact;
   const minimized = document.body.dataset.screen !== 'call';
-  if (c && S.role === 'offerer' && !S.connected && S.callId) {   // положили трубку, пока шли гудки
+  if (c && S.callId && (how || S.connected || S.role === 'answerer')) {
+    // Собеседник узнаёт о конце разговора и по каналу звонка, и отсюда: канал мог уже не работать.
+    relaySend(c, 'sig', { t: 'gone', callId: S.callId, ...(how && { [how]: true }) });
+    if (S.role === 'offerer') relayClear(c, 'call');
+  } else if (c && S.callId) {   // положили трубку, пока шли гудки
     logCall(c, S.callId, 'cancelled');
     relaySend(c, 'sig', { t: 'cancel', callId: S.callId });
     relayClear(c, 'call');
@@ -5462,7 +5503,7 @@ function leaveCall(showEnded = true, text = '') {
   S.active = false;
   S.awaiting = false;
   Awake.off();
-  cancel('retry', 'reconnect', 'join', 'drop', 'peerOpen', 'ring');
+  cancel('retry', 'reconnect', 'join', 'drop', 'peerOpen', 'ring', 'waitBack', 'answerAgain');
   dropCall();   // пока контакт известен — запишет звонок в переписку
   destroyPeer();
   stopMedia();
@@ -5475,13 +5516,15 @@ function leaveCall(showEnded = true, text = '') {
   renderContacts();
   renderConvHead();
   const direct = S.mode === 'direct';
+  const title = { lost: 'Связь оборвалась', fail: 'Не удалось соединиться' }[how] || 'Звонок завершён';
+  $('endedTitle').textContent = title;
   $('endedText').textContent = text || (c ? `Звонок с контактом «${c.name}» завершён.`
     : direct ? 'Чтобы созвониться снова без сервера, создайте новое приглашение.'
     : 'Ссылка продолжает работать — можно вернуться в ту же комнату.');
   $('rejoinBtn').textContent = c ? 'Позвонить снова' : direct ? 'Новое приглашение' : 'Вернуться в звонок';
   $('homeBtn').textContent = c ? 'К контактам' : 'На главную';
   if (!showEnded) return;
-  if (minimized) toast(text || 'Звонок завершён', 4000);   // свёрнутый звонок: остаёмся, где были
+  if (minimized) toast(how ? title + '. ' + text : text || title, how ? 7000 : 4000);   // свёрнутый звонок: остаёмся, где были
   else show('ended');
 }
 
